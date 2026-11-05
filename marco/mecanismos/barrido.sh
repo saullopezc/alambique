@@ -28,6 +28,9 @@
 # barre: la raíz del proyecto cuando se barre entero; al barrer un
 # subdirectorio no se sube a buscarla— y de la capa local del puesto
 # (<conf>/_local/; $ALAMBIQUE_LOCAL la cambia). Sin ninguna, lo dice.
+# En cada una de esas dos capas lee además `marcas.d/*.txt` y
+# `clientes.d/*.conf`: listas sueltas (p. ej. una por operación, enlazadas desde
+# una lista maestra) que un proyecto incluye sin copiarlas.
 #
 # Enmascara por defecto: el informe se archiva, y no debe convertirse él mismo
 # en el artefacto C2 que denuncia. De cada línea se sustituye lo que casó
@@ -188,6 +191,14 @@ limpiar() { tr -d '\r' < "$1" 2>/dev/null | grep -v '^[[:space:]]*#' | grep -v '
 for d in "$RUTA/_local" "${ALAMBIQUE_LOCAL:-$CONF/_local}"; do
     [ -r "$d/marcas.txt" ]    && limpiar "$d/marcas.txt"    >> "$MARCAS_F"
     [ -r "$d/clientes.conf" ] && limpiar "$d/clientes.conf" >> "$MARCAS_E"
+    # Listas sueltas: un proyecto ENLAZA las que le tocan (p. ej. las de las
+    # otras operaciones) sin copiarlas. Solo suman, como todo lo demás. Un enlace
+    # roto o una lista ilegible no se salta: sería una lista apagada sin aviso.
+    for f in "$d"/marcas.d/*.txt "$d"/clientes.d/*.conf; do
+        case "$f" in *'/marcas.d/*.txt'|*'/clientes.d/*.conf') continue ;; esac
+        [ -r "$f" ] || fallo "lista de marcas ilegible (¿enlace roto?): $f"
+        case "$f" in */marcas.d/*) limpiar "$f" >> "$MARCAS_F" ;; *) limpiar "$f" >> "$MARCAS_E" ;; esac
+    done
 done
 [ -s "$MARCAS_F" ] || { rm -f "$MARCAS_F"; MARCAS_F=""; }
 [ -s "$MARCAS_E" ] || { rm -f "$MARCAS_E"; MARCAS_E=""; }

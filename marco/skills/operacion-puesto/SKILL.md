@@ -290,7 +290,9 @@ coordenada; no valida valores enumerados ni rechaza claves fuera del esquema —
 con `ip:`, `usuario:` o `clave_acceso:` da «sin problemas»—. El criterio lo pone quien
 escribe el fichero: R-03. Y la cascada completa es solo de `conexiones.yaml`: `marcas.txt`
 y `clientes.conf` el barrido los lee del proyecto y del puesto, no de los niveles
-intermedios.
+intermedios. En esas dos capas lee también `marcas.d/*.txt` y `clientes.d/*.conf`: un
+proyecto enlaza ahí listas maestras del puesto (por ejemplo, las de las otras
+operaciones) sin copiarlas. Solo suman; un enlace roto hace fallar el barrido.
 
 **Un instrumento no vale hasta verlo detectar.** `--check` devolviendo cero sobre el
 valor esperado no prueba nada: prueba el control positivo —pásale un valor que NO sea
