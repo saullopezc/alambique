@@ -26,7 +26,7 @@ norma — pero mentir sobre eso sí convierte el marco en un adorno.
 | **R-08** | **Una acción irreversible o dirigida al exterior necesita aprobación explícita en el turno que la origina.** La propuesta dice qué se hará, sobre qué, y qué pasa si sale mal. Sin esos tres, no es aprobación informada. | **Nadie** |
 | **R-09** | **Sin turno** —programado, en segundo plano, desatendido— **la aprobación es previa y acotada**: alcance declarado, caducidad, y registro de cada ejecución contra ese alcance. | **Nadie** |
 | **R-10** | **Un permiso dado para una tarea no cubre la siguiente.** | **Nadie** |
-| **R-11** | **De cada artefacto responde una persona identificada.** | **Máquina, parcial** — el guard vigila la firma y que ninguna IA figure como autor; que alguien responda de verdad no lo comprueba nadie |
+| **R-11** | **De cada artefacto responde una persona identificada.** | **Máquina, parcial** — el guard vigila la firma y que ninguna IA figure como autor, y la puerta del mensaje, que tampoco figure en el commit; que alguien responda de verdad no lo comprueba nadie |
 | **R-12** | **Ante un fallo, se determina qué control debió impedirlo y por qué no lo hizo.** A la segunda vez el mismo fallo deja de corregirse con una instrucción: pasa a mecanismo. | **Nadie.** Es la regla que hace crecer este fichero, y la única autorizada a hacerlo |
 
 ## El recuento honesto

@@ -23,6 +23,8 @@
 #
 # Author       : Saul López
 # Created Date : 2026-10-11
+# Modified By  : Saul López
+# Modified Date: 2026-11-24
 
 set -uo pipefail
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -110,8 +112,11 @@ for s in "$MEC"/*.sh; do
 done
 caso 'ninguna regla es «entera» si su mecanismo declara lo que no ve' "$mal" ""
 mal=""
-for s in "$MEC"/barrido.sh "$MEC"/puerta.sh "$MEC"/guard-*.sh; do declara "$s" || mal="$mal ${s##*/}"; done
-caso 'el barrido, la puerta y los guards declaran lo que no ven' "$mal" ""
+for s in "$MEC"/barrido.sh "$MEC"/puerta.sh "$MEC"/mensaje.sh "$MEC"/guard-*.sh "$MEC"/lib/atribucion.sh; do
+    [ -r "$s" ] || { mal="$mal ${s##*/}(falta)"; continue; }
+    declara "$s" || mal="$mal ${s##*/}"
+done
+caso 'el barrido, las dos puertas, los guards y el patrón de atribución declaran lo que no ven' "$mal" ""
 
 # --- El texto de las reglas en las plantillas de contexto ---------------------
 # Cada `- **R-NN · texto**…` de una plantilla, en una línea y sin marcas.

@@ -1,8 +1,8 @@
 # alambique
 
 **Un marco de doce reglas para trabajar con agentes de IA sobre datos ajenos**, con los
-mecanismos que hacen cumplir las que una máquina puede comprobar: puerta de commit,
-barrido, guards y reglas de lectura. Trae dentro una skill en formato abierto
+mecanismos que hacen cumplir las que una máquina puede comprobar: puertas de commit y
+del mensaje, barrido, guards y reglas de lectura. Trae dentro una skill en formato abierto
 [Agent Skills](https://agentskills.io), `operacion-puesto`, que le dice al agente dónde
 vive cada cosa y cómo se clasifica.
 **Método y criterio, cero datos de cliente.** Agnóstico al LLM y al harness: lo que solo
@@ -23,8 +23,8 @@ ejecuta sobre un servidor ajeno lo primero que parece razonable. Y una norma de 
 requisitos no lo evita: nadie la tiene en la cabeza en el momento en que hace falta.
 
 **El marco** son doce reglas que caben en la cabeza, cada una con quién la comprueba.
-Una máquina hace cumplir la regla de ignorar la capa local en todo puesto y la puerta de
-commit en cada proyecto dado de alta;
+Una máquina hace cumplir la regla de ignorar la capa local en todo puesto, y la puerta de
+commit y la del mensaje en cada proyecto dado de alta;
 las reglas de lectura y los guards, donde el harness tiene adaptador. Las siete que
 dependen de criterio van al contexto del agente, porque no hay otro sitio desde el que
 puedan actuar. Y el instalador termina diciendo qué ha quedado activo y qué no: un hueco
@@ -47,7 +47,7 @@ no cabe se añade allí, no aquí.
 
 | Carpeta | Qué aporta |
 |---|---|
-| [`marco/`](marco/) | Las doce reglas ([`NORMA.md`](marco/NORMA.md)), sus mecanismos (puerta de commit, barrido, tres guards, arranque de skills), un adaptador —Claude Code— y sus plantillas |
+| [`marco/`](marco/) | Las doce reglas ([`NORMA.md`](marco/NORMA.md)), sus mecanismos (puerta de commit, puerta del mensaje, barrido, tres guards, arranque de skills), un adaptador —Claude Code— y sus plantillas |
 | [`marco/skills/operacion-puesto/`](marco/skills/operacion-puesto/) | La skill del marco: clasificación C0-C3, capas `_local/`, alias en vez de coordenadas, y el resolutor de la cascada de configuración |
 | [`AGENTS.md`](AGENTS.md) | Puerta de entrada para el agente. `CLAUDE.md` y `GEMINI.md` son shims que lo importan |
 
@@ -69,6 +69,7 @@ Las palabras que el resto del texto da por sabidas:
 | **Hook** | Un script que el harness ejecuta solo en un momento dado: antes de una orden, después de escribir un fichero, al abrir la sesión. El marco instala cuatro |
 | **Guard** | Un hook que vigila una regla y pregunta o deniega: `guard-remoto` (R-06, R-07), `guard-legacy-grep` (R-03), `guard-autoria-docs` (R-11) |
 | **Puerta de commit** | El `pre-commit` que el instalador pone en cada proyecto dado de alta: comprueba que nada de la capa local entra al índice, pasa el barrido sobre lo preparado —altas, cambios, renombrados y cambios de tipo—, detiene el commit si hay fuga o si el barrido no termina, nombra los ficheros que se declaran exentos y dice si el barrido no tenía lista de marcas. Solo actúa donde git ejecuta `pre-commit`: un merge sin conflictos, por ejemplo, no pasa por ella (la lista, en «Límites declarados») |
+| **Puerta del mensaje** | El `commit-msg` que el instalador pone junto a la puerta de commit: detiene el commit si una línea del mensaje parece atribuirlo a una IA —con el mismo patrón que `guard-autoria-docs`— o si la primera no es un commit convencional. Las líneas que git va a borrar (comentarios, tras un editor) no cuentan; las que conserva, sí |
 | **Barrido** | `marco/mecanismos/barrido.sh`: busca por patrón en lo versionable claves privadas, IPv4, credenciales —por el nombre de la clave—, accesos `usuario@host` y marcas del puesto, y avisa de hosts y rutas de servidor. Lo que no ve: «Límites declarados». Sale 0 limpio, 1 con ALTA, 2 solo MEDIA y 3 si no pudo barrer. Lo que no lee —binarios y ficheros exentos— lo cuenta y lo nombra. Solo lectura; lo usa la puerta |
 | **Reglas de lectura** | Permisos `deny` de lectura sobre la capa vedada y las credenciales, en la gramática del harness (R-04). Solo con adaptador |
 | **Adaptador** | Lo que traduce reglas de lectura y hooks a un harness concreto: `marco/adaptadores/<harness>.sh` más su versión de `lib/hook.sh`. Hoy solo Claude Code |
@@ -86,7 +87,7 @@ guards leen la orden con `awk` y `RS="\0"`— ni la forma de las reglas de lectu
 git clone https://github.com/saullopezc/alambique.git
 cd alambique
 ./instalar.sh                    # la skill en cada harness detectado + marco en el principal
-./instalar.sh /ruta/proyecto     # además, alta del proyecto: capa local y puerta de commit
+./instalar.sh /ruta/proyecto     # además, alta del proyecto: capa local y las dos puertas
 ./instalar.sh --solo-skills      # solo la skill
 ```
 
@@ -122,13 +123,13 @@ y las credenciales deja de versionar `/datos/`, `/data/`, `/evidencia/`, `/evide
 `/exports/`, `/capturas/`, `/context/`, `/qa/` y `/audit/` en la raíz, y los `*.dump` y
 `*.sql.gz` de cualquier directorio: conviene leer
 [`marco/plantillas/gitignore`](marco/plantillas/gitignore) antes del alta—,
-el esqueleto de la capa local, un `pre-commit` —si el proyecto ya tiene uno propio no se
-pisa: el instalador da la línea con la que encadenar la puerta, que va la primera, justo
-después del `#!`, y al repetir la reconoce; en cualquier otro sitio no la da por activa,
-porque detrás de otra orden puede no alcanzarse; la baja retira solo esa línea— y, si firma con otra identidad, su
-`_local/negocio.conf`. **El clon se queda donde se instaló:**
-el contexto global y el `pre-commit` de cada proyecto lo llaman por su ruta; si se mueve,
-se repite la instalación. También tras actualizar el clon: los hooks y la skill son
+el esqueleto de la capa local, un `pre-commit` y un `commit-msg` —si el proyecto ya tiene
+uno propio no se pisa: el instalador da la línea con la que encadenar la puerta, que va la
+primera, justo después del `#!`, y al repetir la reconoce; en cualquier otro sitio no la
+da por activa, porque detrás de otra orden puede no alcanzarse; la baja retira solo esa
+línea— y, si firma con otra identidad, su `_local/negocio.conf`. **El clon se queda donde
+se instaló:** el contexto global y los hooks `pre-commit` y `commit-msg` de cada proyecto lo
+llaman por su ruta; si se mueve, se repite la instalación. También tras actualizar el clon: los hooks y la skill son
 copias, y siguen en la versión anterior hasta repetir `./instalar.sh`.
 
 No hay que declarar el harness: se detecta. La skill va a **todos** los que lean
@@ -188,7 +189,7 @@ más cercano al fichero que se escribe, igual que la cascada de alias.
 |---|---|---|---|
 | `marco/skills/operacion-puesto/plantillas/negocio.conf.example` (o lo escribe el instalador) | `negocio.conf` | `guard-autoria-docs` | el guard avisa, en **cada** documento que no declare `responsable` en su cabecera, de que no pudo comprobar la firma |
 | `marco/plantillas/rutas-cliente.example.conf` | `rutas-cliente.conf` | `guard-remoto` | solo vigila las acciones destructivas genéricas, no las raíces de servidor |
-| `marco/plantillas/modelos.example.conf` | `modelos.conf` | `guard-autoria-docs` | usa su lista interna de nombres de IA |
+| `marco/plantillas/modelos.example.conf` | `modelos.conf` | `guard-autoria-docs` y la puerta del mensaje | usan la lista de nombres de IA de `lib/atribucion.sh` |
 | `marco/plantillas/marcas.example.txt` | `marcas.txt` | barrido y puerta de commit | la puerta no conoce los nombres del puesto: solo IP, credenciales y capa local |
 | `marco/skills/operacion-puesto/plantillas/clientes.conf.example` | `clientes.conf` | barrido y puerta (regex) | igual que `marcas.txt` |
 | `marco/skills/operacion-puesto/plantillas/conexiones.yaml.example` | `conexiones.yaml` | `resolve_alias.sh`, `guard-legacy-grep` | no hay alias que resolver: el guard de `ssh` no tiene destinos marcados y deja pasar; solo avisa si falta el propio resolutor o si este falla |
@@ -228,11 +229,11 @@ tenga su propio bloque —tampoco en el proyecto que se da de baja, que lo pierd
 Sale con `1` si algo no se pudo retirar. La skill se retira a mano: es el directorio `<conf>/skills/operacion-puesto`, si contiene
 `.alambique-origen`; el desinstalador dice dónde está.
 
-La baja no guarda lista de los proyectos dados de alta: el `pre-commit` y el bloque del
-`.gitignore` de cada uno se retiran nombrándolo en la misma baja (`--aplicar <proyecto>`,
-que retira también lo del puesto); no hay baja de un solo proyecto. Hasta entonces su
-`pre-commit` sigue llamando a la puerta por la ruta del clon, y si el clon ya no está, el
-commit falla diciendo que no la encuentra.
+La baja no guarda lista de los proyectos dados de alta: el `pre-commit`, el `commit-msg` y
+el bloque del `.gitignore` de cada uno se retiran nombrándolo en la misma baja
+(`--aplicar <proyecto>`, que retira también lo del puesto); no hay baja de un solo
+proyecto. Hasta entonces esos hooks siguen llamando a las puertas por la ruta del clon, y
+si el clon ya no está, el commit falla diciendo que no las encuentra.
 
 ## Cómo se usa
 
@@ -275,13 +276,19 @@ local, o tocando el patrón—. La cabecera de cada script dice con exactitud lo
   `revert` ni `git am`. Nada registra que se saltó. Y va donde git busca sus hooks: con
   `core.hooksPath` definido, la puerta se pone en ese directorio y actúa en todos los
   repositorios que lo usen, no solo en el dado de alta; el instalador lo avisa.
+- **La puerta del mensaje mira atribución y formato, no datos.** Una IP o un nombre de
+  cliente en el mensaje no los busca nadie. Se salta igual con `--no-verify`, y no corre
+  donde git no ejecuta `commit-msg`: `revert` y `cherry-pick` sin conflictos, `git am`,
+  un `rebase` que no edita el mensaje. Ve las formas de atribución de `lib/atribucion.sh`,
+  no otras. Distingue las líneas que git conserva de las que borra por si hubo editor; con
+  `--cleanup` explícito puede equivocarse, y lo declara.
 - **Los guards preguntan en los casos comunes.** `guard-remoto` conoce una lista cerrada de
   verbos que escriben, mueven, matan o reinician, y los transportes `ssh`, `scp` y
   `rsync`; no `sftp`, `kubectl`, `docker -H` ni `ansible`. `guard-legacy-grep` ve una IPv4
   literal como destino de `ssh`, no un nombre de host. `guard-autoria-docs` mira el
-  fichero que el agente escribe con las herramientas de edición del harness: no el mensaje
-  de un commit ni un fichero escrito por redirección; y su lista de formas de atribución
-  es de ejemplo.
+  fichero que el agente escribe con las herramientas de edición del harness: no un fichero
+  escrito por redirección (el mensaje de un commit lo mira la puerta del mensaje); y su
+  lista de formas de atribución es de ejemplo.
 - **Las reglas de lectura cubren las herramientas y las órdenes que nombran el fichero.**
   En Claude Code paran la herramienta de lectura y, en Bash, `cat`, `mv` y similares,
   también con la ruta en una variable. No paran un subproceso que abre el fichero por su
@@ -307,8 +314,8 @@ Lo que un mecanismo promete en su cabecera y no cumple es un fallo y se reporta
   dónde mirar, no la clase de lo que encuentra. Procedimiento y comandos en
   [`CLASIFICACION.md`](CLASIFICACION.md).
 - **`description` de la skill ≤ 1024 caracteres**, límite de la especificación.
-- **Cada mecanismo tiene su banco en `pruebas/`**: la puerta y el barrido, los guards, los
-  instaladores, la skill y el arranque. Cada caso va con su control —el que debe detenerse y el gemelo
+- **Cada mecanismo tiene su banco en `pruebas/`**: la puerta y el barrido, la puerta del
+  mensaje, los guards, los instaladores, la skill y el arranque. Cada caso va con su control —el que debe detenerse y el gemelo
   que debe pasar—, y el banco tiene que fallar contra la versión anterior al arreglo.
 - **Lo que se puede contar no se escribe a mano.** `pruebas/coherencia.sh` saca de la
   tabla de la norma el recuento de quién comprueba cada regla y lo compara con las frases

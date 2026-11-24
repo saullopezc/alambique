@@ -10,10 +10,11 @@
 #
 # QUÉ QUITA: el bloque del marco en el ignore global y en el contexto global
 # del harness; las reglas de lectura y los hooks que el alta AÑADIÓ (vía el
-# adaptador del harness); los cuatro hooks y su `lib/hook.sh` copiados a
-# <conf>/hooks/; y, del proyecto que se le indique, el bloque de su .gitignore
-# y la puerta de commit: el pre-commit si es entero el del marco y, de uno de
-# la persona que la encadena, solo la línea que la llama.
+# adaptador del harness); los cuatro hooks y su `lib/` (`hook.sh` y
+# `atribucion.sh`) copiados a <conf>/hooks/; y, del proyecto que se le
+# indique, el bloque de su .gitignore y las dos puertas: el pre-commit y el
+# commit-msg si son enteros los del marco y, de uno de la persona que encadena
+# la puerta, solo la línea que la llama.
 #
 # DEJA CADA FICHERO COMO ESTABA ANTES DEL ALTA, HASTA DONDE CONSTA. Qué añadió
 # el alta consta en <conf>/.alambique-alta y en la anotación del adaptador:
@@ -57,6 +58,8 @@
 #
 # Author        : Saul López
 # Created Date  : 2026-08-31
+# Modified By   : Saul López
+# Modified Date : 2026-11-24
 
 set -uo pipefail
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -74,7 +77,7 @@ for a in "$@"; do
     case "$a" in
         --aplicar) MODO="aplicar" ;;
         --ver)     MODO="ver" ;;
-        -h|--help) grep '^#' "$0" | sed -n '3,54p' | cut -c3-; exit 0 ;;
+        -h|--help) grep '^#' "$0" | sed -n '3,55p' | cut -c3-; exit 0 ;;
         -*)        echo "opción desconocida: $a  (ver --help)" >&2; exit 1 ;;
         *)         [ -z "$PROY" ] || { echo "solo se admite un proyecto por ejecución" >&2; exit 1; }
                    PROY="$a" ;;
@@ -202,7 +205,7 @@ es_del_marco() { # <origen en el repositorio> <fichero instalado>
 }
 printf '\nhooks en %s/hooks\n' "$CONF"
 HAY=0
-for g in guard-remoto.sh guard-legacy-grep.sh guard-autoria-docs.sh arranque-skills.sh lib/hook.sh; do
+for g in guard-remoto.sh guard-legacy-grep.sh guard-autoria-docs.sh arranque-skills.sh lib/hook.sh lib/atribucion.sh; do
     [ -f "$CONF/hooks/$g" ] || continue
     if ! es_del_marco "$AQUI/mecanismos/$g" "$CONF/hooks/$g"; then
         printf '  hooks/%s no es del marco: no se toca\n' "$g"
@@ -255,45 +258,54 @@ SKILLS_PUESTAS="$(harness_presentes | while IFS='|' read -r _nombre _dir; do
 done)"
 printf '%s\n' "${SKILLS_PUESTAS:-  (ninguna de este repositorio)}"
 
-# --- proyecto: bloque del .gitignore y puerta de commit ----------------------
+# --- proyecto: bloque del .gitignore y puertas de commit --------------------
 # La capa local (_local/, __restriccion/) se queda: ahí vive el dato.
 #
-# El pre-commit que escribe el alta, ENTERO: tres líneas, y de ellas solo
-# cambia la ruta del clon. Ese se retira. Cualquier otro es de la persona.
-es_puerta_del_marco() { # <pre-commit>
-    awk '(NR == 1 && $0 != "#!/usr/bin/env sh") || (NR == 2 && $0 != "# alambique — puerta de commit") ||
-         (NR == 3 && $0 !~ /^exec ".*\/mecanismos\/puerta[.]sh"$/) || NR > 3 { mal = 1 }
-         END { exit (mal || NR != 3) }' "$1" 2>/dev/null
+# Los dos hooks de git que pone el alta, cada uno con su mecanismo, el título
+# con que lo escribe y lo que pasa a su llamada (`$1` es el mensaje), este
+# último como expresión:  <hook>;<mecanismo>;<título>;<argumentos>
+HOOKS_GIT='pre-commit;puerta.sh;puerta de commit;
+commit-msg;mensaje.sh;puerta del mensaje de commit; "[$]1"'
+#
+# El hook que escribe el alta, ENTERO: tres líneas, y de ellas solo cambia la
+# ruta del clon. Ese se retira. Cualquier otro es de la persona.
+es_hook_del_marco() { # <fichero> <mecanismo> <título> <argumentos>
+    T="# alambique — $3" R="/mecanismos/${2%.sh}[.]sh" A="$4" awk '
+        BEGIN { e = "^exec \".*" ENVIRON["R"] "\"" ENVIRON["A"] "$" }
+        (NR == 1 && $0 != "#!/usr/bin/env sh") || (NR == 2 && $0 != ENVIRON["T"]) ||
+        (NR == 3 && $0 !~ e) || NR > 3 { mal = 1 }
+        END { exit (mal || NR != 3) }' "$1" 2>/dev/null
 }
-# De un pre-commit de la persona se retira SOLO la línea que encadena la
-# puerta, y solo si es entera la que aconseja el alta:
-#   "<clon>/mecanismos/puerta.sh" || exit 1
+# De un hook de la persona se retira SOLO la línea que encadena la puerta, y
+# solo si es entera la que aconseja el alta:
+#   "<clon>/mecanismos/puerta.sh" || exit 1             en el pre-commit
+#   "<clon>/mecanismos/mensaje.sh" "$1" || exit 1       en el commit-msg
 # Vale la de cualquier clon: la de uno que se movió también sobra.
 # Una llamada a la puerta de este clon escrita de otra forma no se toca
 # —quitarla puede romper lo que la rodea—: se dice cuál es. Los comentarios
 # no cuentan. Escribe SOBRE el fichero: conserva el modo y el enlace.
-LINEA_PUERTA='function puerta(l) { return l ~ /^[ \t]*"[^"]*\/mecanismos\/puerta[.]sh" [|][|] exit 1[ \t]*$/ }'
-quitar_puerta_encadenada() { # <pre-commit>
-    f="$1"
-    otras="$(P="$AQUI/mecanismos/puerta.sh" awk "$LINEA_PUERTA"'
+LINEA_PUERTA='function puerta(l) { return l ~ ("^[ \t]*\"[^\"]*/mecanismos/" ENVIRON["M"] "\"" ENVIRON["A"] " [|][|] exit 1[ \t]*$") }'
+quitar_puerta_encadenada() { # <fichero> <hook> <mecanismo> <argumentos>
+    f="$1"; _h="$2"; _m="${3%.sh}[.]sh"; _a="$4"
+    otras="$(P="$AQUI/mecanismos/$3" M="$_m" A="$_a" awk "$LINEA_PUERTA"'
         !/^[ \t]*#/ && !puerta($0) && index($0, ENVIRON["P"]) { printf "    línea %d: %s\n", NR, $0 }' "$f" 2>/dev/null)"
     if [ -n "$otras" ]; then
-        avi "pre-commit: es de la persona y llama a la puerta con una línea que no es la que aconseja el alta: NO se toca."
+        avi "$_h: es de la persona y llama a la puerta con una línea que no es la que aconseja el alta: NO se toca."
         avi "  Quita la llamada a mano, en $f:"
         printf '%s\n' "$otras"
         FALLOS=$((FALLOS+1)); return 0
     fi
-    n="$(awk "$LINEA_PUERTA"' puerta($0) { c++ } END { print c+0 }' "$f" 2>/dev/null)"
+    n="$(M="$_m" A="$_a" awk "$LINEA_PUERTA"' puerta($0) { c++ } END { print c+0 }' "$f" 2>/dev/null)"
     if [ "${n:-0}" -eq 0 ]; then
-        printf '  pre-commit no es del marco: no se toca\n'; return 0
+        printf '  %s no es del marco: no se toca\n' "$_h"; return 0
     fi
-    printf '  hook  ~ pre-commit (de la persona): se retira solo la línea que llama a la puerta\n'
+    printf '  hook  ~ %s (de la persona): se retira solo la línea que llama a la puerta\n' "$_h"
     [ "$MODO" = "aplicar" ] || return 0
     copia="$(copia_libre "$f.previo.$SELLO")"; tmp="$(mktemp)"
-    if cp "$f" "$copia" 2>/dev/null && awk "$LINEA_PUERTA"' !puerta($0)' "$f" > "$tmp" && cat "$tmp" 2>/dev/null > "$f"; then
+    if cp "$f" "$copia" 2>/dev/null && M="$_m" A="$_a" awk "$LINEA_PUERTA"' !puerta($0)' "$f" > "$tmp" && cat "$tmp" 2>/dev/null > "$f"; then
         printf '    copia previa: %s\n' "$copia"
     else
-        avi "no pude retirar del pre-commit la línea de la puerta: $f"; FALLOS=$((FALLOS+1))
+        avi "no pude retirar del $_h la línea de la puerta: $f"; FALLOS=$((FALLOS+1))
     fi
     rm -f "$tmp"
 }
@@ -306,21 +318,24 @@ if [ -n "$PROY" ]; then
     if raiz_git "$PROY"; then
         H="$(git -C "$PROY" rev-parse --git-path hooks 2>/dev/null)"
         case "$H" in /*) ;; *) H="$PROY/$H" ;; esac
-        if [ -e "$H/pre-commit" ]; then
-            if es_puerta_del_marco "$H/pre-commit"; then
-                printf '  hook  - pre-commit (del marco)\n'
+        while IFS=';' read -r _h _m _t _a; do
+            [ -n "$_h" ] || continue
+            if [ ! -e "$H/$_h" ]; then
+                printf '  sin %s\n' "$_h"
+            elif es_hook_del_marco "$H/$_h" "$_m" "$_t" "$_a"; then
+                printf '  hook  - %s (del marco)\n' "$_h"
                 if [ "$MODO" = "aplicar" ]; then
-                    mv "$H/pre-commit" "$(copia_libre "$H/pre-commit.previo.$SELLO")" 2>/dev/null \
-                        || { avi "no pude retirar $H/pre-commit"; FALLOS=$((FALLOS+1)); }
+                    mv "$H/$_h" "$(copia_libre "$H/$_h.previo.$SELLO")" 2>/dev/null \
+                        || { avi "no pude retirar $H/$_h"; FALLOS=$((FALLOS+1)); }
                 fi
             else
-                quitar_puerta_encadenada "$H/pre-commit"
+                quitar_puerta_encadenada "$H/$_h" "$_h" "$_m" "$_a"
             fi
-        else
-            printf '  sin pre-commit\n'
-        fi
+        done <<EOF
+$HOOKS_GIT
+EOF
     else
-        printf '  no es la raíz de un repositorio git: no hay puerta de commit que retirar\n'
+        printf '  no es la raíz de un repositorio git: no hay puertas de commit que retirar\n'
     fi
     if [ -d "$PROY/_local" ] || [ -d "$PROY/__restriccion" ]; then
         printf '  _local/ y __restriccion/ se quedan. OJO: sin el bloque ya no los ignora nadie,\n'

@@ -23,12 +23,16 @@
 # el bloque de contexto con y sin adaptador, citado en prosa o sin cerrar;
 # las reglas de lectura; la pregunta de identidad (necesita `script`, que le
 # da una terminal); y que lo de la persona se reconoce por su forma y no por
-# nombrar al marco: un pre-commit propio, encadenado o no, y un hook propio.
+# nombrar al marco: un pre-commit propio, encadenado o no, y un hook propio;
+# y la puerta del mensaje (commit-msg), puesta, encadenada a uno propio, con
+# su efecto en un commit, y retirada.
 #
 # Necesita: bash, git, python3 (lo pide el adaptador), sha256sum, script.
 #
 # Author       : Saul López
 # Created Date : 2026-10-11
+# Modified By  : Saul López
+# Modified Date: 2026-11-24
 
 set -uo pipefail
 # El PATH se sanea y se retiran funciones que puedan ensombrecer las
@@ -38,7 +42,7 @@ export PATH
 unset -f grep sed awk find sort xargs cmp stat cp ln rm mkdir tail cut tr git 2>/dev/null || true
 
 case "${1:-}" in
-    -h|--help) grep '^#' "$0" | sed -n '3,29p' | cut -c3-; exit 0 ;;
+    -h|--help) grep '^#' "$0" | sed -n '3,31p' | cut -c3-; exit 0 ;;
 esac
 RAIZ="$(cd "${1:-$(dirname "$0")/..}" 2>/dev/null && pwd)" || { echo "no existe la raíz: ${1:-}" >&2; exit 1; }
 [ -x "$RAIZ/instalar.sh" ] && [ -x "$RAIZ/marco/instalar.sh" ] && [ -x "$RAIZ/marco/desinstalar.sh" ] \
@@ -139,6 +143,7 @@ c_ida_y_vuelta() {
     grep -q 'guard-remoto.sh' "$h/.claude/settings.json" || sin "el alta no registró hooks"
     grep -q '^# >>> alambique' "$h/.claude/CLAUDE.md" "$h/.gitignore_global" "$p/.gitignore" || sin "el alta no puso bloques"
     [ -x "$p/.git/hooks/pre-commit" ] || sin "el alta no puso la puerta"
+    [ -x "$p/.git/hooks/commit-msg" ] || sin "el alta no puso la puerta del mensaje"
     baja "$h" --aplicar "$p" || sin "baja: salida $?"
     igual "$h/.claude/settings.json" "$h.antes/settings.json" "settings.json" || return 1
     igual "$h/.claude/CLAUDE.md" "$h.antes/CLAUDE.md" "CLAUDE.md" || return 1
@@ -146,6 +151,7 @@ c_ida_y_vuelta() {
     igual "$h/.gitignore_global" "$h.antes/.gitignore_global" "el ignore global" || return 1
     igual "$p/.gitignore" "$h.antes/gitignore-proyecto" "el .gitignore del proyecto" || return 1
     [ ! -e "$p/.git/hooks/pre-commit" ] || sin "queda el pre-commit"
+    [ ! -e "$p/.git/hooks/commit-msg" ] || sin "queda el commit-msg"
     ! g "$h" -C "$p" status --porcelain --untracked-files=all | grep -q '^?? [^/]*previo' \
         || sin "queda una copia .previo sin seguir en la raíz del proyecto"
     [ -z "$(find "$h/.claude" -maxdepth 1 -name '.alambique-alta*')" ] || sin "queda la anotación del alta"
@@ -274,7 +280,7 @@ $(ordenes "$h/.claude/settings.json")
 EOF
     [ "$n" -eq 4 ] || sin "esperaba 4 órdenes de hook y hay $n"
     printf 'nota\n' > "$p/nota.txt"; g "$h" -C "$p" add nota.txt
-    g "$h" -C "$p" commit -q -m nota >/dev/null 2>&1 || sin "la puerta de commit no deja pasar un commit inocuo"
+    g "$h" -C "$p" commit -q -m 'docs: nota' >/dev/null 2>&1 || sin "la puerta de commit no deja pasar un commit inocuo"
     baja "$h" --aplicar "$p" || sin "baja: salida $?"
 }
 c_repositorio_con_espacios() {
@@ -285,7 +291,7 @@ c_repositorio_con_espacios() {
     ! grep -q '^@' "$h/.claude/CLAUDE.md" || sin "importa con @ una ruta con espacios"
     grep -q 'R-01 ·' "$h/.claude/CLAUDE.md" || sin "el bloque copiado no trae las reglas"
     printf 'nota\n' > "$p/nota.txt"; g "$h" -C "$p" add nota.txt
-    g "$h" -C "$p" commit -q -m nota >/dev/null 2>&1 || sin "la puerta no arranca desde un clon con espacios"
+    g "$h" -C "$p" commit -q -m 'docs: nota' >/dev/null 2>&1 || sin "la puerta no arranca desde un clon con espacios"
 }
 c_no_ascii() {
     local h n; h="$BASE/cañón"; mkdir -p "$h/.claude"
@@ -340,8 +346,10 @@ c_worktree() {
     alta "$h" "$w" || sin "en un worktree debía salir 0 y salió $?"
     grep -q 'puerta de commit  *activo' "$h.alta" || sin "la puerta no sale activa en un worktree"
     [ -x "$p/.git/hooks/pre-commit" ] || sin "no hay pre-commit en el repositorio del worktree"
+    [ -x "$p/.git/hooks/commit-msg" ] || sin "no hay commit-msg en el repositorio del worktree"
     baja "$h" --aplicar "$w" || sin "baja: salida $?"
     [ ! -e "$p/.git/hooks/pre-commit" ] || sin "la baja no retiró la puerta del worktree"
+    [ ! -e "$p/.git/hooks/commit-msg" ] || sin "la baja no retiró la puerta del mensaje del worktree"
 }
 c_subdirectorio() {
     # Un subdirectorio de un repositorio no es un proyecto: la puerta no se
@@ -350,6 +358,7 @@ c_subdirectorio() {
     mkdir -p "$p/sub"
     alta "$h" "$p/sub"; r=$?; [ $r -eq 1 ] || sin "debía salir 1 y salió $r"
     [ ! -e "$p/.git/hooks/pre-commit" ] || sin "instaló la puerta en el repositorio de arriba"
+    [ ! -e "$p/.git/hooks/commit-msg" ] || sin "instaló la puerta del mensaje en el repositorio de arriba"
 }
 
 # --- Ignore global: el efecto, no el fichero -----------------------------------
@@ -518,7 +527,7 @@ c_identidad() {
 }
 
 # --- Lo propio se reconoce por su forma, no por nombrar al marco ---------------
-HOOKS_MARCO="guard-remoto.sh guard-legacy-grep.sh guard-autoria-docs.sh arranque-skills.sh lib/hook.sh"
+HOOKS_MARCO="guard-remoto.sh guard-legacy-grep.sh guard-autoria-docs.sh arranque-skills.sh lib/hook.sh lib/atribucion.sh"
 # Una copia del marco en un directorio con el nombre que da `git clone`: su
 # ruta acaba escrita en el pre-commit, y así nombra al marco corra el banco
 # donde corra.
@@ -553,10 +562,10 @@ c_precommit_propio_encadenado() {
     grep -q 'puerta de commit  *activo' "$h.alta" || sin "la puerta encadenada no sale activa"
     # El efecto: en un commit corre lo de la persona, y la puerta detiene.
     printf 'nota\n' > "$p/nota.txt"; g "$h" -C "$p" add nota.txt
-    g "$h" -C "$p" commit -q -m nota >/dev/null 2>&1 || sin "un commit inocuo no pasa"
+    g "$h" -C "$p" commit -q -m 'docs: nota' >/dev/null 2>&1 || sin "un commit inocuo no pasa"
     [ -e "$pc.huella" ] || sin "en el commit no corrió lo que la persona tenía en su pre-commit"
     printf 'dato\n' > "$p/_local/dato.txt"; g "$h" -C "$p" add -f _local/dato.txt
-    ! g "$h" -C "$p" commit -q -m dato >/dev/null 2>&1 || sin "la puerta encadenada no detiene un commit con _local/"
+    ! g "$h" -C "$p" commit -q -m 'docs: dato' >/dev/null 2>&1 || sin "la puerta encadenada no detiene un commit con _local/"
 }
 c_precommit_propio_de_otro_clon() {
     # El pre-commit de la persona llama a la puerta de un clon que ya no es
@@ -585,17 +594,17 @@ c_precommit_propio_con_exec() {
     grep -q 'no como primera orden' "$h.alta" || sin "no dice por qué la puerta no cuenta"
     # El control: así puesta, la puerta no detiene. Es lo que el aviso evita.
     printf 'dato\n' > "$p/_local/dato.txt"; g "$h" -C "$p" add -f _local/dato.txt
-    g "$h" -C "$p" commit -q -m dato >/dev/null 2>&1 || sin "el control no vale: detrás del exec la puerta sí corrió"
+    g "$h" -C "$p" commit -q -m 'docs: dato' >/dev/null 2>&1 || sin "el control no vale: detrás del exec la puerta sí corrió"
     g "$h" -C "$p" rm -q --cached _local/dato.txt; g "$h" -C "$p" commit -q --no-verify -m fuera >/dev/null 2>&1
     rm -f "$pc.huella"; cp "$h.antes" "$pc"; primera_orden "$pc" "$linea" || sin "no pude encadenar"; cp "$pc" "$h.antes"
     alta_de "$r" "$h" "$p"; x=$?; [ $x -eq 0 ] || sin "con la puerta la primera debía salir 0 y salió $x"
     igual "$pc" "$h.antes" "el pre-commit propio, ya encadenado," || return 1
     grep -q 'puerta de commit  *activo' "$h.alta" || sin "la puerta, la primera, no sale activa"
     printf 'nota\n' > "$p/nota.txt"; g "$h" -C "$p" add nota.txt
-    g "$h" -C "$p" commit -q -m nota >/dev/null 2>&1 || sin "un commit inocuo no pasa"
+    g "$h" -C "$p" commit -q -m 'docs: nota' >/dev/null 2>&1 || sin "un commit inocuo no pasa"
     [ -e "$pc.huella" ] || sin "en el commit no corrió lo que la persona tenía en su pre-commit"
     g "$h" -C "$p" add -f _local/dato.txt
-    ! g "$h" -C "$p" commit -q -m dato >/dev/null 2>&1 || sin "la puerta, la primera, no detiene un commit con _local/"
+    ! g "$h" -C "$p" commit -q -m 'docs: dato' >/dev/null 2>&1 || sin "la puerta, la primera, no detiene un commit con _local/"
 }
 c_precommit_propio_primera_orden() {
     # La puerta cuenta solo si es la primera orden: delante de ella valen un
@@ -630,6 +639,7 @@ c_hookspath_se_dice() {
     g "$h" config --global core.hooksPath "$h/ganchos"
     alta "$h" "$p" || sin "alta con core.hooksPath: salida $?"
     [ -x "$h/ganchos/pre-commit" ] || sin "la puerta no está donde git la ejecuta"
+    [ -x "$h/ganchos/commit-msg" ] || sin "la puerta del mensaje no está donde git la ejecuta"
     grep -q 'AVISO.*core.hooksPath.*TODOS los repositorios' "$h.alta" || sin "no avisa de que la puerta vale para todos los repositorios"
 }
 c_precommit_propio_baja() {
@@ -723,13 +733,69 @@ c_marco_de_otra_instalacion() {
         cmp -s "$h/.claude/hooks/$n" "$r/marco/mecanismos/$n" || sin "hooks/$n, de otra versión del marco, no se actualizó"
     done
     grep -qF "exec \"$r/marco/mecanismos/puerta.sh\"" "$pc" || sin "la puerta sigue llamando al clon que ya no está"
+    grep -qF "exec \"$r/marco/mecanismos/mensaje.sh\" \"\$1\"" "$p/.git/hooks/commit-msg" || sin "la puerta del mensaje sigue llamando al clon que ya no está"
     printf 'nota\n' > "$p/nota.txt"; g "$h" -C "$p" add nota.txt
-    g "$h" -C "$p" commit -q -m nota >/dev/null 2>&1 || sin "la puerta reparada no deja pasar un commit inocuo"
+    g "$h" -C "$p" commit -q -m 'docs: nota' >/dev/null 2>&1 || sin "la puerta reparada no deja pasar un commit inocuo"
     baja_de "$r" "$h" --aplicar "$p" || sin "baja: salida $?"
     [ ! -e "$pc" ] || sin "la baja no retiró el pre-commit del marco"
+    [ ! -e "$p/.git/hooks/commit-msg" ] || sin "la baja no retiró el commit-msg del marco"
     for n in $HOOKS_MARCO; do
         [ ! -e "$h/.claude/hooks/$n" ] || sin "la baja no retiró hooks/$n, que es del marco"
     done
+}
+
+# --- La puerta del mensaje (commit-msg) ----------------------------------------
+c_mensaje_efecto() {
+    # El efecto en un commit de verdad: la atribución y el formato detienen, el
+    # mensaje convencional y limpio pasa. Y el resumen lo da por activo.
+    local h p; h="$(casa)"; p="$h.proy"; mkdir -p "$h/.claude"; repo "$h" "$p" || sin "no pude crear el repo"
+    alta "$h" "$p" || sin "alta: salida $?"
+    grep -q 'mensaje de commit  *activo' "$h.alta" || sin "el resumen no da activa la puerta del mensaje"
+    printf 'a\n' > "$p/a.txt"; g "$h" -C "$p" add a.txt
+    ! g "$h" -C "$p" commit -q -m 'docs: nota' -m 'Co-Authored-By: Claude <x@example.org>' >/dev/null 2>&1 \
+        || sin "un commit con Co-Authored-By de un asistente pasa"
+    ! g "$h" -C "$p" commit -q -m 'nota sin formato' >/dev/null 2>&1 || sin "un commit sin formato convencional pasa"
+    g "$h" -C "$p" commit -q -m 'docs: nota' -m 'editor: vim' >/dev/null 2>&1 || sin "un commit convencional y limpio no pasa"
+}
+# Un commit-msg de la persona, como el de otro marco: llama a su verificador.
+con_commitmsg_propio() { # <casa> <proyecto>
+    mkdir -p "$1/.claude"; repo "$1" "$2" || return 1
+    printf '#!/usr/bin/env bash\n: > "$0.huella"\nexec true "$@"\n' > "$2/.git/hooks/commit-msg"
+    chmod +x "$2/.git/hooks/commit-msg"; cp "$2/.git/hooks/commit-msg" "$1.antes"
+}
+c_commitmsg_propio_encadenado() {
+    # No se pisa: el alta da la línea, que va la primera; al repetir la
+    # reconoce, y en un commit corren las dos cosas. La baja quita solo esa línea.
+    local h p r cm linea x; h="$(casa)"; p="$h.proy"; cm="$p/.git/hooks/commit-msg"
+    r="$(clon)" || sin "no pude copiar el marco"; con_commitmsg_propio "$h" "$p" || sin "no pude montar el proyecto"
+    alta_de "$r" "$h" "$p"; x=$?; [ $x -eq 1 ] || sin "sobre un commit-msg propio sin encadenar debía salir 1 y salió $x"
+    igual "$cm" "$h.antes" "el commit-msg propio" || return 1
+    grep -q 'mensaje de commit  *NO ACTIVO' "$h.alta" || sin "da por activa una puerta del mensaje que nadie llama"
+    linea="$(sed -n 's/^.* la línea  \(".*\/mensaje\.sh" "\$1" || exit 1\)$/\1/p' "$h.alta")"
+    [ -n "$linea" ] || sin "el aviso no da la línea con la que encadenar, con su \$1"
+    primera_orden "$cm" "$linea" || sin "no pude encadenar"; cp "$cm" "$h.encadenado"
+    alta_de "$r" "$h" "$p"; x=$?; [ $x -eq 0 ] || sin "con la puerta del mensaje encadenada debía salir 0 y salió $x"
+    igual "$cm" "$h.encadenado" "el commit-msg propio, ya encadenado," || return 1
+    grep -q 'mensaje de commit  *activo' "$h.alta" || sin "la puerta del mensaje encadenada no sale activa"
+    printf 'a\n' > "$p/a.txt"; g "$h" -C "$p" add a.txt
+    ! g "$h" -C "$p" commit -q -m 'docs: nota' -m 'Co-Authored-By: Claude' >/dev/null 2>&1 || sin "la puerta encadenada no detiene la atribución"
+    g "$h" -C "$p" commit -q -m 'docs: nota' >/dev/null 2>&1 || sin "un commit limpio no pasa"
+    [ -e "$cm.huella" ] || sin "en el commit no corrió lo que la persona tenía en su commit-msg"
+    baja_de "$r" "$h" --aplicar "$p" || sin "baja: salida $?"
+    igual "$cm" "$h.antes" "el commit-msg propio, sin la línea de la puerta," || return 1
+}
+c_atribucion_ajena() {
+    # Una lib/atribucion.sh de la persona: no se pisa, y el único guard que la
+    # necesita no se copia ni se registra. Los demás sí: PARCIAL.
+    local h f x; h="$(casa)"; f="$h/.claude/hooks/lib/atribucion.sh"; mkdir -p "$h/.claude/hooks/lib"
+    printf '# SPDX-License-Identifier: MIT\n#\n# la mía\n' > "$f"; cp "$f" "$h.antes"
+    alta "$h"; x=$?; [ $x -eq 1 ] || sin "con una lib/atribucion.sh ajena debía salir 1 y salió $x"
+    igual "$f" "$h.antes" "la lib/atribucion.sh propia" || return 1
+    grep -q 'hooks (+R-03)  *PARCIAL.*guard-autoria-docs' "$h.alta" || sin "el resumen no dice PARCIAL sin el guard de autoría: $(grep 'hooks (+R-03)' "$h.alta")"
+    ! grep -q 'guard-autoria-docs' "$h/.claude/settings.json" || sin "registró el guard de autoría sin su librería"
+    grep -q 'guard-remoto' "$h/.claude/settings.json" || sin "dejó sin registrar los guards que no la necesitan"
+    baja "$h" --aplicar || sin "baja: salida $?"
+    igual "$f" "$h.antes" "la lib/atribucion.sh propia (tras la baja)" || return 1
 }
 
 # --- Los casos -----------------------------------------------------------------
@@ -784,6 +850,9 @@ prueba "guard y lib propios que nombran al marco: se respetan"    c_hook_propio_
 prueba "guard propio registrado que nombra al marco: su registro" c_hook_propio_registrado_que_nombra
 prueba "un shlex.py en el directorio actual no engaña al adaptador" c_modulos_del_directorio_actual
 prueba "control: clon movido y hooks de otra versión, al día"     c_marco_de_otra_instalacion
+prueba "puerta del mensaje: atribución y formato, en un commit real" c_mensaje_efecto
+prueba "commit-msg propio: ni pisado, encadenado y retirada la línea" c_commitmsg_propio_encadenado
+prueba "lib/atribucion.sh ajena: solo el guard de autoría queda fuera" c_atribucion_ajena
 
 printf '\n%s ok · %s FALLA\n' "$N_OK" "$N_FALLA"
 [ "$N_FALLA" -eq 0 ]

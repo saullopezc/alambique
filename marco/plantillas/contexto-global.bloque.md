@@ -5,7 +5,7 @@
 > Instalado con `../instalar.sh`. Para quitarlo: `../desinstalar.sh`.
 
 **Las que hace cumplir una máquina no se repiten aquí:** regla de ignore en
-todo puesto y puerta de commit en cada proyecto dado de alta; reglas de lectura y guards solo donde el harness
+todo puesto y puertas de commit y del mensaje en cada proyecto dado de alta; reglas de lectura y guards solo donde el harness
 tiene adaptador (hoy, Claude Code) — el instalador dice cuáles
 quedaron activas. Cubren las formas corrientes de lo que vigilan: si saltan, se
 lee el motivo; si callan, no han dicho que esté limpio. Gastar contexto en ellas

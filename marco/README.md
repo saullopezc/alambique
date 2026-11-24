@@ -31,6 +31,8 @@ que declara 100% de cobertura cuenta los requisitos que un control **cita**, no 
 |---|---|
 | [`NORMA.md`](NORMA.md) | Las doce reglas, con quién comprueba cada una |
 | `mecanismos/puerta.sh` | Puerta de commit: detiene el commit si lo preparado trae algo de la capa local o una forma de C2/C3 que el barrido conoce. Falla en cerrado: si el barrido no termina, no hay commit. Solo actúa donde git ejecuta `pre-commit`: lo que no pasa por ella lo lista su cabecera |
+| `mecanismos/mensaje.sh` | Puerta del mensaje de commit: detiene el commit si una línea del mensaje parece atribuirlo a una IA (`Co-Authored-By:` de un asistente, `Generated with …`) o si la primera no es un commit convencional (R-11). Falla en cerrado, y se prueba a sí misma antes de mirar. Se instala como `commit-msg`; un repositorio con otra convención apaga solo el formato (`git config alambique.formato libre`). Lo que no ve, en su cabecera |
+| `mecanismos/lib/atribucion.sh` | Cómo se reconoce una atribución a IA —nombres de asistente, lectura de `modelos.conf` y patrón— en un solo fichero, para `guard-autoria-docs` y la puerta del mensaje. Su cabecera dice qué formas no reconoce |
 | `mecanismos/lib/hook.sh` | El contrato de hook del harness —cómo llega la orden, cómo se responde— en un solo fichero. Hoy, el de Claude Code; otro harness es otra versión de este fichero. Cada guard responde con un único objeto: el aviso a la persona viaja dentro de la decisión |
 | `mecanismos/guard-remoto.sh` | Pide confirmación ante acciones destructivas, ante una escritura cuyo destino es una ruta de servidor declarada, y ante `scp`/`rsync` hacia un host o un `ssh` cuyo tramo remoto escribe (R-06, R-07) |
 | `mecanismos/guard-legacy-grep.sh` | Sobre órdenes `ssh`: deniega extensiones de las utilidades en el tramo remoto hacia un destino marcado en la capa local como sin ellas (se compara el destino del `ssh` con el `alias` y con el `ssh_host`), y pide confirmación ante un `ssh` a una IP literal en vez de a un alias (R-03) |
@@ -57,7 +59,7 @@ harness porque no hay otro sitio desde el que puedan actuar.
 ```sh
 ./instalar.sh                 # ignore global, bloque de reglas en el contexto global del
                               # harness, y —solo con adaptador— reglas de lectura y hooks
-./instalar.sh /ruta/proyecto  # además: .gitignore, capa local y puerta de commit
+./instalar.sh /ruta/proyecto  # además: .gitignore, capa local y las puertas de commit y del mensaje
 ./desinstalar.sh --ver        # qué quitaría; --aplicar lo quita, con copia .previo
 ```
 
@@ -71,10 +73,10 @@ datos del puesto, y en él `negocio.conf` con la identidad de quien firma, que e
 instalador pregunta en una terminal si no existe ya; con adaptador, reglas de lectura y
 cuatro hooks en la configuración del harness —tres guards y el arranque de skills—, con
 copia `.previo.<sello>` antes del primer cambio de cada fichero de la persona que ya existía,
-esos cuatro con su `lib/hook.sh` en `<conf>/hooks/` —lo que el marco copió se sustituye por
+esos cuatro con su `lib/hook.sh` —y el de autoría, con `lib/atribucion.sh`— en `<conf>/hooks/` —lo que el marco copió se sustituye por
 la versión del repositorio, sin copia previa—, y `<conf>/.alambique-alta` con la anotación del
-adaptador, donde el alta apunta qué añadió y qué ficheros creó; con proyecto, su `.gitignore`, el esqueleto de la capa local y un `pre-commit` que llama a
-este repositorio por su ruta. **El clon se queda donde se instaló**: si se mueve, se
+adaptador, donde el alta apunta qué añadió y qué ficheros creó; con proyecto, su `.gitignore`, el esqueleto de la capa local, un `pre-commit` y un
+`commit-msg` que llaman a este repositorio por su ruta. **El clon se queda donde se instaló**: si se mueve, se
 repite el alta.
 
 Requisitos y plataformas probadas: los del [README](../README.md) de la raíz, sección
@@ -97,11 +99,11 @@ el directorio `<conf>/skills/operacion-puesto`, si contiene `.alambique-origen`.
 | Variable | Qué fija | Si no está |
 |---|---|---|
 | `ALAMBIQUE_CONF` | `<conf>`: el directorio de configuración del harness. Si se declara y no existe, el instalador lo crea. El harness se reconoce por el último tramo de la ruta (`.claude`, `.codex`…): con otro nombre (`~/.claude-trabajo`) no se le asigna adaptador | el primero de la tabla que exista; si ninguno, `~/.alambique` |
-| `ALAMBIQUE_LOCAL` | La capa local del puesto: la leen el barrido (y con él la puerta), `guard-remoto`, `guard-autoria-docs`, el instalador y los scripts de `operacion-puesto`. Las tres variables de fichero de abajo la pisan una a una | `<conf>/_local` |
+| `ALAMBIQUE_LOCAL` | La capa local del puesto: la leen el barrido (y con él la puerta), la puerta del mensaje, `guard-remoto`, `guard-autoria-docs`, el instalador y los scripts de `operacion-puesto`. Las tres variables de fichero de abajo la pisan una a una | `<conf>/_local` |
 | `ALAMBIQUE_PROYECTOS` | La cartera: raíz bajo la que cuelgan clientes y proyectos (cascada de alias) | `~/Proyectos` |
 | `ALAMBIQUE_RUTAS` | Raíces de servidor que vigila `guard-remoto` | `<conf>/_local/rutas-cliente.conf` |
 | `ALAMBIQUE_NEGOCIO` | Identidad de quien firma que comprueba `guard-autoria-docs`. Fijarla salta la cascada | el `_local/negocio.conf` más cercano al fichero escrito (proyecto o cliente); si no hay, `<conf>/_local/negocio.conf` |
-| `ALAMBIQUE_MODELOS` | Nombres de IA añadidos a la lista del mismo guard | `<conf>/_local/modelos.conf` |
+| `ALAMBIQUE_MODELOS` | Nombres de IA añadidos a la lista del mismo guard y de la puerta del mensaje | `<conf>/_local/modelos.conf` |
 | `ALAMBIQUE_RESOLVER` | El resolutor de alias que usa `guard-legacy-grep` | el de la skill `operacion-puesto` instalada |
 | `ALAMBIQUE_SKILLS_ARRANQUE` | Skills que `arranque-skills` pide cargar al abrir la sesión, separadas por espacios. Sustituye a la lista por defecto | `operacion-puesto` y toda skill instalada con un fichero `.arranque` en su directorio |
 

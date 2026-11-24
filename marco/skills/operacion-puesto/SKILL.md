@@ -343,8 +343,8 @@ Para crear el esqueleto completo de un nivel, `marco/instalar.sh <ruta>`: pone e
 de ignore en su `.gitignore`, crea el árbol de `_local/` descrito arriba y
 `__restriccion/` —con un `.gitkeep` en cada directorio, salvo en `operacion/`, que ya
 tiene los cinco dentro, y un `README.md` en cada capa—, da de alta también el puesto si
-faltaba y pone la puerta de commit (`<ruta>` tiene que ser un repositorio git: sin
-`.git` la puerta cuenta como pieza sin poner y el instalador sale 1). A mano, crear los
+faltaba y pone las puertas de commit y del mensaje (`<ruta>` tiene que ser un
+repositorio git: sin `.git` cuentan como piezas sin poner y el instalador sale 1). A mano, crear los
 directorios no basta: lo que sostiene R-02 es el bloque de ignore, y va primero. Con
 `M` apuntando al clon del marco (su ruta, en `.alambique-origen`):
 

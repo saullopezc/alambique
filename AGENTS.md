@@ -30,8 +30,8 @@ solo lo importan.
   contexto y las cifras de guards, hooks y bancos salen de su fuente, y
   `pruebas/coherencia.sh` falla si la prosa dice otra cosa. Una regla no figura como
   mecanizada entera mientras su mecanismo declare algo que no ve.
-- **Un mecanismo declara lo que no ve.** El barrido, la puerta y los guards llevan en su
-  cabecera lo que prometen y lo que no ven; al tocar un patrón se actualizan las dos cosas
+- **Un mecanismo declara lo que no ve.** El barrido, las dos puertas, los guards y el
+  patrón de atribución (`lib/atribucion.sh`) llevan en su cabecera lo que prometen y lo que no ven; al tocar un patrón se actualizan las dos cosas
   con lo medido, y el resumen de «Límites declarados» del `README.md`. Los patrones son
   un punto de partida, no una lista completa: lo que no se cubre se declara, no se calla.
 - **Firma una persona, sin atribución a IA** (R-11). Cada aporte lo firma quien lo hace,
@@ -73,7 +73,10 @@ marco/mecanismos/barrido.sh . ; echo $?                                         
 T=$(mktemp -d); mkdir -p "$T/conf/hooks" "$T/proy/docs"; cp -R marco/mecanismos/guard-autoria-docs.sh marco/mecanismos/lib "$T/conf/hooks/"
 printf -- '---\nresponsable: Ana Ruiz\n---\nGenerado con Claude\n' > "$T/proy/docs/a.md"
 printf '{"tool_input":{"file_path":"%s"}}' "$T/proy/docs/a.md" | env -i PATH="$PATH" ALAMBIQUE_CONF="$T/conf" "$T/conf/hooks/guard-autoria-docs.sh" | grep -c 'atribución a IA'   # 1
-# Los bancos: puerta y barrido, guards, instaladores, la skill, el arranque y la coherencia de la prosa
+# Puerta del mensaje, control positivo: una atribución se detiene y su gemelo, que habla de otra cosa, pasa
+printf 'feat: algo\n\nCo-Authored-By: Claude <x@example.org>\n' > "$T/m"; env -i PATH="$PATH" HOME="$T" marco/mecanismos/mensaje.sh "$T/m" >/dev/null; echo $?   # 1
+printf 'feat: algo\n\neditor: vim\n' > "$T/m"; env -i PATH="$PATH" HOME="$T" marco/mecanismos/mensaje.sh "$T/m" >/dev/null; echo $?   # 0
+# Los bancos: puerta y barrido, mensaje, guards, instaladores, la skill, el arranque y la coherencia de la prosa
 for t in pruebas/*.sh; do "$t" >/dev/null 2>&1 || echo "FALLA $t"; done   # sin salida
 # Resolutor: un sufijo de un alias no es un alias
 S=marco/skills/operacion-puesto; CONEXIONES_YAML=$S/plantillas/conexiones.yaml.example $S/scripts/resolve_alias.sh app; echo $?   # 1
@@ -99,6 +102,7 @@ ya tenga reglas y hooks del usuario: lo del usuario tiene que sobrevivir.
 | Un patrón de un guard «detecta» al probarlo a mano y el guard calla, o al revés | El guard sanea el `PATH` y usa el `grep` del sistema; la shell puede tener otro delante (una función, un alias, otra implementación) y no leen igual la misma expresión: `[^\n]` es «ni barra invertida ni n» en GNU grep, no «sin salto de línea» | Probar el guard entero con `env -i`, no el patrón suelto. Entre la palabra clave y el nombre va `.` |
 | Tras cambiar el patrón de un guard deja de ver una forma que veía | Un banco de prueba hecho solo con los casos del cambio no ve las regresiones | Pasar `pruebas/guards.sh` contra un árbol de `HEAD` y contra el nuevo: lo que `HEAD` veía tiene que seguir viéndose |
 | El barrido marca ALTA una clave con nombre de credencial cuyo valor no es un secreto | El patrón casa por el nombre (`*_TOKEN`, `*_SECRET_*`, `contraseña`…) y no sabe qué significa el valor; excluye los sufijos y valores que no son secreto más corrientes, no todos | Leer la línea y clasificarla. Si el valor es público, renombrar la clave o declarar el fichero exento |
+| La puerta del mensaje dice «BLOQUEADO — el mensaje parece atribuir el commit a una IA» sobre una línea que empieza por `#` | El commit se hizo sin editor (`-m`, `-F`): git conserva entonces las líneas `#` en el mensaje, y la puerta las lee. Con editor git las borra y la puerta no las cuenta | Quitar la línea del mensaje. Si habla de otra cosa, reescribirla; `--no-verify` salta la puerta entera |
 | La puerta dice «BLOQUEADO — el barrido no terminó (código 3)» | El barrido no pudo barrer: fichero ilegible, expresión inválida en `clientes.conf`, fallo de git, o su autocomprobación no detecta (falta `awk`, `grep` o `sed`, o no entienden los patrones). No es un hallazgo | Leer la línea `barrido: …` que va debajo y corregir la causa; el barrido sale 3 solo cuando no hay veredicto |
 | El guard de autoría pide firma a todo `.md` de un proyecto, también fuera de `docs/` | El proyecto vive bajo un directorio llamado `docs`, `doc`, `qa` o `runbooks`: el alcance se decide sobre la ruta completa del fichero | Es un límite declarado en la cabecera del guard. Una prueba se monta bajo un directorio de nombre neutro |
 | El guard de autoría calla ante todo en una prueba, también ante lo que debe detectar | El fichero de prueba está dentro de `<conf>`: el guard no mira la configuración del propio harness | Poner el proyecto de prueba fuera de `<conf>` (comando en «Cómo se valida un cambio») |
@@ -108,10 +112,10 @@ ya tenga reglas y hooks del usuario: lo del usuario tiene que sobrevivir.
 | Ruta | Qué es | Licencia |
 |---|---|---|
 | `CLASIFICACION.md` · `SECURITY.md` · `CONTRIBUTING.md` | Clasificación del contenido y cómo re-verificarla, canal de vulnerabilidades, cómo contribuir | MIT |
-| `marco/` | Norma, mecanismos (puerta, barrido, tres guards, el arranque de skills y el contrato de hook en `lib/`), un adaptador (Claude Code), plantillas, instalador | MIT |
+| `marco/` | Norma, mecanismos (puerta de commit, puerta del mensaje, barrido, tres guards, el arranque de skills, y en `lib/` el contrato de hook y el patrón de atribución), un adaptador (Claude Code), plantillas, instalador | MIT |
 | `marco/skills/operacion-puesto/` | La skill del marco: `SKILL.md`, el resolutor de alias, el identificador de capas de un proyecto y sus plantillas | MIT |
 | `instalar.sh` | Reparte la skill a cada harness detectado y llama a `marco/instalar.sh` | MIT |
-| `pruebas/` | Un banco por área: `puerta_barrido.sh`, `guards.sh`, `instaladores.sh`, `operacion_puesto.sh`, `arranque.sh`, y `coherencia.sh`, que compara la prosa con su fuente. No se instala | MIT |
+| `pruebas/` | Un banco por área: `puerta_barrido.sh`, `mensaje.sh`, `guards.sh`, `instaladores.sh`, `operacion_puesto.sh`, `arranque.sh`, y `coherencia.sh`, que compara la prosa con su fuente. No se instala | MIT |
 
 ## Harness
 

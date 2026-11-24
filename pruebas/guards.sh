@@ -35,6 +35,8 @@
 #
 # Author       : Saul López
 # Created Date : 2026-10-11
+# Modified By  : Saul López
+# Modified Date: 2026-11-24
 
 set -uo pipefail
 
@@ -597,6 +599,27 @@ escrito calla src/s2.sh "# Author       : Ana Ruiz\n# Modified By   : Ana Ruiz\n
 escrito sello src/s3.sh '# Autor : Ana Ruiz\n# Fecha de modificación : 2026-01-02\necho x\n' 'Fecha de modificación (con tilde) antigua'
 escrito calla src/s4.sh '# Author       : Ana Ruiz\n# Created Date : 2026-01-01\necho x\n' 'Author y Created Date, sin campo de modificación'
 escrito calla src/s5.sh '#!/bin/sh\n# Modified Date : 2026-01-02\necho x\n' 'sin línea Author'
+
+echo "== guard-autoria-docs · sin lib/atribucion.sh: lo dice, y la firma se sigue mirando =="
+# El patrón vive en la librería que comparte con la puerta del mensaje. Un
+# guard copiado sin ella no puede callar como si el fichero estuviera limpio.
+mkdir -p "$TMP/sin-atrib/lib"
+cp "$MEC/guard-autoria-docs.sh" "$TMP/sin-atrib/"; cp "$MEC/lib/hook.sh" "$TMP/sin-atrib/lib/"
+chmod +x "$TMP/sin-atrib/guard-autoria-docs.sh"
+printf 'Texto\nGenerado con Claude\n' > "$PROY/docs/sin-atrib.md"
+for g in "$TMP/sin-atrib" "$CONF/hooks"; do
+    s="$(lanza "$g/guard-autoria-docs.sh" "{\"tool_input\":{\"file_path\":\"$PROY/docs/sin-atrib.md\"}}")"
+    r=""
+    un_objeto "$s" || r="salida que no es UN objeto JSON"
+    case "$s" in *"falta lib/atribucion.sh"*) r="${r:+$r+}falta-lib" ;; esac
+    case "$s" in *"no lleva firma"*) r="${r:+$r+}firma" ;; esac
+    case "$s" in *"parece una atribución"*) r="${r:+$r+}ia" ;; esac
+    if [ "$g" = "$CONF/hooks" ]; then
+        anota autoria firma+ia "$r" "control: con la librería, el mismo fichero da firma y atribución"
+    else
+        anota autoria falta-lib+firma "$r" "sin la librería: lo dice, y la firma se sigue comprobando"
+    fi
+done
 
 echo
 echo "casos: $total · fallan: $fallos"

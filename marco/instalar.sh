@@ -20,7 +20,8 @@
 #     siete reglas de criterio y, donde no hay adaptador, el texto de las
 #     cuatro que en ese puesto tampoco vigila una máquina
 #   - con adaptador: reglas de lectura y cuatro hooks en la configuración del
-#     harness; los cuatro, con su `lib/hook.sh`, copiados a <conf>/hooks/
+#     harness; los cuatro, con su `lib/hook.sh` y el `lib/atribucion.sh` del
+#     guard de autoría, copiados a <conf>/hooks/
 #     Lo que el marco copió —hooks y skill— se sustituye por la versión del
 #     repositorio, sin copia previa; no se edita en su copia instalada. Un
 #     fichero con ese nombre y sin la cabecera del marco es de la persona: no
@@ -33,10 +34,11 @@
 #     el fichero no existe ya. Los demás los copia la persona
 #   - con proyecto, si firma con otra identidad: `<proyecto>/_local/negocio.conf`
 #     (la misma pregunta, opcional; gana la más cercana al fichero escrito)
-#   - con proyecto: su `.gitignore`, el esqueleto de la capa local y el
-#     pre-commit, que LLAMA a este repositorio por su ruta: si el clon se mueve
-#     o se borra, hay que repetir el alta del proyecto. Un pre-commit de la
-#     persona no se pisa: se da por encadenada solo si la puerta es su
+#   - con proyecto: su `.gitignore`, el esqueleto de la capa local y dos
+#     hooks de git, el pre-commit (la puerta de commit) y el commit-msg (la
+#     del mensaje), que LLAMAN a este repositorio por su ruta: si el clon se
+#     mueve o se borra, hay que repetir el alta del proyecto. Un hook de la
+#     persona no se pisa: se da por encadenada la puerta solo si es su
 #     PRIMERA orden; si no, se dice qué línea añadirle y dónde. No se adivina
 #     el flujo del hook: detrás de otra orden la puerta puede no alcanzarse.
 #     El consejo es para un hook de shell: a uno escrito en otro lenguaje hay
@@ -68,6 +70,8 @@
 #
 # Author        : Saul López
 # Created Date  : 2026-08-31
+# Modified By   : Saul López
+# Modified Date : 2026-11-24
 
 set -uo pipefail
 # El PATH se sanea y se retiran funciones que puedan ensombrecer las
@@ -83,7 +87,7 @@ AQUI="$(cd "$(dirname "$0")" && pwd)"
 PROY=""
 for a in "$@"; do
     case "$a" in
-        -h|--help) grep '^#' "$0" | sed -n '3,64p' | cut -c3-; exit 0 ;;
+        -h|--help) grep '^#' "$0" | sed -n '3,66p' | cut -c3-; exit 0 ;;
         -*) echo "opción desconocida: $a  (ver --help)" >&2; exit 1 ;;
         *)  [ -z "$PROY" ] || { echo "solo se admite un proyecto por ejecución" >&2; exit 1; }
             PROY="$a" ;;
@@ -107,6 +111,7 @@ ST_GUARD="NO ACTIVO"
 ST_IGNORE_PROY="no aplica"
 ST_LOCAL="no aplica"
 ST_PUERTA="no aplica"
+ST_MENSAJE="no aplica"
 FALLOS=0
 HUECOS=0
 
@@ -376,11 +381,22 @@ elif [ "$CON_ADAPTADOR" -eq 1 ]; then
     if   [ $r -eq 0 ]; then LIB_PUESTA=1; ok "contrato de hook copiado: lib/hook.sh"
     elif [ $r -eq 2 ]; then avi "ya hay un hooks/lib/hook.sh que no es del marco: NO lo piso. Sin él NINGÚN hook del marco actúa: no los copio ni los registro"; FALLOS=$((FALLOS+1))
     else avi "no pude copiar lib/hook.sh a $CONF/hooks/lib/: sin él NINGÚN hook del marco actúa: no los copio ni los registro"; FALLOS=$((FALLOS+1)); fi
+    # El patrón de atribución, que `guard-autoria-docs` comparte con la puerta
+    # del mensaje. Solo ese guard lo necesita: si no se puede poner, es el único
+    # que no se copia ni se registra.
+    ATRIB_PUESTA=0
+    if [ "$LIB_PUESTA" -eq 1 ]; then
+        copiar_propio "$AQUI/mecanismos/lib/atribucion.sh" "$CONF/hooks/lib/atribucion.sh"; r=$?
+        if   [ $r -eq 0 ]; then ATRIB_PUESTA=1; ok "patrón de atribución copiado: lib/atribucion.sh"
+        elif [ $r -eq 2 ]; then avi "ya hay un hooks/lib/atribucion.sh que no es del marco: NO lo piso. Sin él guard-autoria-docs no ve atribuciones: no lo copio ni lo registro"; FALLOS=$((FALLOS+1))
+        else avi "no pude copiar lib/atribucion.sh a $CONF/hooks/lib/: guard-autoria-docs no se copia ni se registra"; FALLOS=$((FALLOS+1)); fi
+    fi
     while IFS=';' read -r ev ma ruta; do
         [ -n "$ruta" ] || continue
         nombre="$(basename "$ruta")"
         N_HOOKS=$((N_HOOKS+1))
         if [ "$LIB_PUESTA" -eq 0 ]; then SIN_PONER="$SIN_PONER $nombre"; continue; fi
+        if [ "$nombre" = guard-autoria-docs.sh ] && [ "$ATRIB_PUESTA" -eq 0 ]; then SIN_PONER="$SIN_PONER $nombre"; continue; fi
         if [ ! -r "$AQUI/mecanismos/$nombre" ]; then
             avi "no encuentro mecanismos/$nombre"; FALLOS=$((FALLOS+1)); SIN_PONER="$SIN_PONER $nombre"; continue
         fi
@@ -539,6 +555,57 @@ case "$ST_GUARD" in activo|PARCIAL*)
     fi ;;
 esac
 
+# Pone un hook de git del marco SIN PISAR LO AJENO. Uno que ya existe es del
+# marco solo si es ENTERO el que se escribe aquí abajo, salvo la ruta del clon,
+# que cambia si el clon se mueve: ese se reescribe. Cualquier otro es de la
+# persona y no se escribe: está encadenado si su primera orden —la primera
+# línea que no es comentario ni está vacía— llama al mecanismo de este clon.
+# Deja el estado en $ST_HOOK_GIT.
+poner_hook_git() { # <hook> <mecanismo> <nombre> <la …, en los avisos> <argumentos de la llamada>
+    _h="$1"; _m="$2"; _nombre="$3"; _la="$4"; _args="$5"
+    _f="$HOOKS/$_h"; _p="$AQUI/mecanismos/$_m"
+    _linea="\"$_p\"$_args || exit 1"
+    # Las mismas piezas, como expresión: la llamada a ESE mecanismo de cualquier
+    # clon, y los argumentos con el `$` escapado.
+    _re="/mecanismos/${_m%.sh}[.]sh"; _re_args="$(printf '%s' "$_args" | sed 's/[$]/[$]/g')"
+    ST_HOOK_GIT="NO ACTIVO"
+    if [ -e "$_f" ] && ! T="# alambique — $_nombre" R="$_re" A="$_re_args" awk '
+            BEGIN { t = ENVIRON["T"]; e = "^exec \".*" ENVIRON["R"] "\"" ENVIRON["A"] "$" }
+            (NR == 1 && $0 != "#!/usr/bin/env sh") || (NR == 2 && $0 != t) ||
+            (NR == 3 && $0 !~ e) || NR > 3 { mal = 1 }
+            END { exit (mal || NR != 3) }' "$_f" 2>/dev/null; then
+        if ! P="$_p" awk '!/^[ \t]*#/ && index($0, ENVIRON["P"]) { s = 1 }
+                END { exit !s }' "$_f" 2>/dev/null; then
+            # Si llama al mecanismo de otro clon —el clon se movió—, añadir
+            # otra línea dejaría la vieja fallando en cada commit.
+            if R="$_re" awk '!/^[ \t]*#/ && $0 ~ ENVIRON["R"] { s = 1 } END { exit !s }' "$_f" 2>/dev/null; then
+                avi "ya hay un $_h distinto, que llama a $_la de otro clon: NO lo piso. Sustituye en $_f esa línea por la línea  $_linea"
+            else
+                avi "ya hay un $_h distinto: NO lo piso. Encadénalo a mano: añade como primera orden de $_f, justo después de la línea #!, la línea  $_linea"
+            fi
+            FALLOS=$((FALLOS+1))
+        elif ! P="$_p" awk '/^[ \t]*(#|$)/ { next }
+                { exit !index($0, ENVIRON["P"]) }' "$_f" 2>/dev/null; then
+            # Que la línea esté no dice que se alcance: detrás de un `exec`
+            # o de un `exit` no corre, y el hook de muestra de git termina en
+            # uno. No se adivina el flujo del hook: el mecanismo cuenta solo si
+            # es su PRIMERA orden.
+            avi "el $_h existente llama a $_la, pero no como primera orden: puede no alcanzarse. Ponla la primera en $_f, justo después de la línea #!"
+            FALLOS=$((FALLOS+1))
+        elif [ -x "$_f" ]; then
+            ST_HOOK_GIT="activo"; ok "$_nombre encadenada en el $_h existente"
+        else
+            avi "el $_h existente llama a $_la y no es ejecutable: git no lo ejecuta. Falta  chmod +x \"$_f\""
+            FALLOS=$((FALLOS+1))
+        fi
+    elif printf '#!/usr/bin/env sh\n# alambique — %s\nexec "%s"%s\n' "$_nombre" "$_p" "$_args" 2>/dev/null > "$_f"; then
+        chmod +x "$_f" 2>/dev/null
+        ST_HOOK_GIT="activo"; ok "$_nombre instalada"
+    else
+        avi "no pude escribir $_f"; FALLOS=$((FALLOS+1))
+    fi
+}
+
 # --- 4. PROYECTO -------------------------------------------------------------
 if [ -n "$PROY" ]; then
     PROY="$(cd "$PROY" && pwd)"
@@ -601,68 +668,29 @@ if [ -n "$PROY" ]; then
         fi
     fi
 
-    # La puerta de commit. Que el proyecto sea un repositorio se le pregunta a
-    # git: en un worktree y en un submódulo `.git` es un fichero.
+    # Las dos puertas: la de commit (pre-commit) y la del mensaje (commit-msg).
+    # Que el proyecto sea un repositorio se le pregunta a git: en un worktree y
+    # en un submódulo `.git` es un fichero.
     if raiz_git "$PROY"; then
         HOOKS="$(git -C "$PROY" rev-parse --git-path hooks 2>/dev/null)"
         [ -n "$HOOKS" ] || HOOKS="$PROY/.git/hooks"
         case "$HOOKS" in /*) ;; *) HOOKS="$PROY/$HOOKS" ;; esac
         mkdir -p "$HOOKS" 2>/dev/null
-        # Con `core.hooksPath` git no lee `.git/hooks`: la puerta va al
-        # directorio que diga ese ajuste, y ahí vale para todo repositorio
-        # que lo comparta. Se pone donde git la ejecuta, y se dice.
+        # Con `core.hooksPath` git no lee `.git/hooks`: las puertas van al
+        # directorio que diga ese ajuste, y ahí valen para todo repositorio
+        # que lo comparta. Se ponen donde git las ejecuta, y se dice.
         _hp="$(git -C "$PROY" config --get core.hooksPath 2>/dev/null)"
-        [ -z "$_hp" ] || avi "git tiene core.hooksPath ($_hp): la puerta se pone en $HOOKS y actúa en TODOS los repositorios que usen ese directorio, no solo en este"
-        # Un pre-commit que ya existe es del marco solo si es ENTERO el que se
-        # escribe aquí abajo, salvo la ruta del clon, que cambia si el clon se
-        # mueve: ese se reescribe. Cualquier otro es de la persona y no se
-        # escribe: está encadenado si su primera orden —la primera línea que
-        # no es comentario ni está vacía— llama a la puerta de este clon.
-        if [ -e "$HOOKS/pre-commit" ] && ! awk '
-                (NR == 1 && $0 != "#!/usr/bin/env sh") || (NR == 2 && $0 != "# alambique — puerta de commit") ||
-                (NR == 3 && $0 !~ /^exec ".*\/mecanismos\/puerta[.]sh"$/) || NR > 3 { mal = 1 }
-                END { exit (mal || NR != 3) }' "$HOOKS/pre-commit" 2>/dev/null; then
-            if ! P="$AQUI/mecanismos/puerta.sh" awk '!/^[ \t]*#/ && index($0, ENVIRON["P"]) { s = 1 }
-                    END { exit !s }' "$HOOKS/pre-commit" 2>/dev/null; then
-                # Si llama a la puerta de otro clon —el clon se movió—, añadir
-                # otra línea dejaría la vieja fallando en cada commit.
-                if awk '!/^[ \t]*#/ && /\/mecanismos\/puerta[.]sh/ { s = 1 } END { exit !s }' "$HOOKS/pre-commit" 2>/dev/null; then
-                    avi "ya hay un pre-commit distinto, que llama a la puerta de otro clon: NO lo piso. Sustituye en $HOOKS/pre-commit esa línea por la línea  \"$AQUI/mecanismos/puerta.sh\" || exit 1"
-                else
-                    avi "ya hay un pre-commit distinto: NO lo piso. Encadénalo a mano: añade como primera orden de $HOOKS/pre-commit, justo después de la línea #!, la línea  \"$AQUI/mecanismos/puerta.sh\" || exit 1"
-                fi
-                ST_PUERTA="NO ACTIVO"; FALLOS=$((FALLOS+1))
-            elif ! P="$AQUI/mecanismos/puerta.sh" awk '/^[ \t]*(#|$)/ { next }
-                    { exit !index($0, ENVIRON["P"]) }' "$HOOKS/pre-commit" 2>/dev/null; then
-                # Que la línea esté no dice que se alcance: detrás de un `exec`
-                # o de un `exit` no corre, y el pre-commit de muestra de git
-                # termina en uno. No se adivina el flujo del hook: la puerta
-                # cuenta solo si es su PRIMERA orden.
-                avi "el pre-commit existente llama a la puerta, pero no como primera orden: puede no alcanzarse. Ponla la primera en $HOOKS/pre-commit, justo después de la línea #!"
-                ST_PUERTA="NO ACTIVO"; FALLOS=$((FALLOS+1))
-            elif [ -x "$HOOKS/pre-commit" ]; then
-                ST_PUERTA="activo"; ok "puerta de commit encadenada en el pre-commit existente"
-            else
-                avi "el pre-commit existente llama a la puerta y no es ejecutable: git no lo ejecuta. Falta  chmod +x \"$HOOKS/pre-commit\""
-                ST_PUERTA="NO ACTIVO"; FALLOS=$((FALLOS+1))
-            fi
-        elif cat > "$HOOKS/pre-commit" 2>/dev/null <<EOF
-#!/usr/bin/env sh
-# alambique — puerta de commit
-exec "$AQUI/mecanismos/puerta.sh"
-EOF
-        then
-            chmod +x "$HOOKS/pre-commit" 2>/dev/null
-            ST_PUERTA="activo"; ok "puerta de commit instalada"
-        else
-            ST_PUERTA="NO ACTIVO"; avi "no pude escribir $HOOKS/pre-commit"; FALLOS=$((FALLOS+1))
-        fi
+        [ -z "$_hp" ] || avi "git tiene core.hooksPath ($_hp): las puertas se ponen en $HOOKS y actúan en TODOS los repositorios que usen ese directorio, no solo en este"
+        poner_hook_git pre-commit puerta.sh "puerta de commit" "la puerta" ""
+        ST_PUERTA="$ST_HOOK_GIT"
+        poner_hook_git commit-msg mensaje.sh "puerta del mensaje de commit" "la puerta del mensaje" ' "$1"'
+        ST_MENSAJE="$ST_HOOK_GIT"
     elif _arriba="$(git -C "$PROY" rev-parse --show-toplevel 2>/dev/null)" && [ -n "$_arriba" ]; then
-        ST_PUERTA="NO ACTIVO"; FALLOS=$((FALLOS+1))
+        ST_PUERTA="NO ACTIVO"; ST_MENSAJE="NO ACTIVO"; FALLOS=$((FALLOS+1))
         avi "$PROY no es la raíz de un repositorio: está dentro de $_arriba."
-        avi "  No instalo la puerta en un repositorio que no has nombrado. Da de alta su raíz"
+        avi "  No instalo las puertas en un repositorio que no has nombrado. Da de alta su raíz"
     else
-        ST_PUERTA="NO ACTIVO"; avi "$PROY no es un repositorio git: sin puerta de commit"
+        ST_PUERTA="NO ACTIVO"; ST_MENSAJE="NO ACTIVO"; avi "$PROY no es un repositorio git: sin puertas de commit"
         FALLOS=$((FALLOS+1))
     fi
 fi
@@ -678,6 +706,7 @@ printf '  %-34s %s\n' "R-06/R-07/R-11 hooks (+R-03)"    "$ST_GUARD"
 printf '  %-34s %s\n' "R-02 ignore del proyecto"        "$ST_IGNORE_PROY"
 printf '  %-34s %s\n' "R-02 capa local"                 "$ST_LOCAL"
 printf '  %-34s %s\n' "R-02/R-03 puerta de commit"      "$ST_PUERTA"
+printf '  %-34s %s\n' "R-11 mensaje de commit"          "$ST_MENSAJE"
 say ""
 say "Qué NO comprueba nadie, y depende de ti:"
 say "  R-01 clasificar    R-05 entrada no confiable   R-08 aprobación"

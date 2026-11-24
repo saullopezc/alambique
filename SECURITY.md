@@ -5,9 +5,10 @@ IA. Que algo se le escape es, por tanto, un fallo de seguridad y se trata como t
 
 ## Qué cuenta como vulnerabilidad aquí
 
-- **Un mecanismo que deja pasar lo que debía parar**: la puerta de commit, el barrido, un
-  guard o las reglas de lectura admiten algo que su cabecera dice que bloquean (una IP, una
-  credencial, un fichero de la capa local, una orden destructiva sin confirmar).
+- **Un mecanismo que deja pasar lo que debía parar**: la puerta de commit, la del mensaje,
+  el barrido, un guard o las reglas de lectura admiten algo que su cabecera dice que
+  bloquean (una IP, una credencial, un fichero de la capa local, una orden destructiva sin
+  confirmar, una atribución a IA en un commit).
 - **Un dato de un tercero dentro del repositorio**: una coordenada, una credencial, un
   nombre real de cliente o una salida de un sistema ajeno, en cualquier fichero o commit.
 - **Un instalador que escribe fuera de lo declarado**, o que pisa configuración de la
