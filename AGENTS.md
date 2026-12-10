@@ -115,6 +115,7 @@ ya tenga reglas y hooks del usuario: lo del usuario tiene que sobrevivir.
 | `marco/` | Norma, mecanismos (puerta de commit, puerta del mensaje, barrido, tres guards, el arranque de skills, y en `lib/` el contrato de hook y el patrón de atribución), un adaptador (Claude Code), plantillas, instalador | MIT |
 | `marco/skills/operacion-puesto/` | La skill del marco: `SKILL.md`, el resolutor de alias, el identificador de capas de un proyecto y sus plantillas | MIT |
 | `instalar.sh` | Reparte la skill a cada harness detectado y llama a `marco/instalar.sh` | MIT |
+| `docs/sdd/` | La constitución SDD del repositorio: propósito y principios por remisión a este fichero, y el modelo de ramas | MIT |
 | `pruebas/` | Un banco por área: `puerta_barrido.sh`, `mensaje.sh`, `guards.sh`, `instaladores.sh`, `operacion_puesto.sh`, `arranque.sh`, y `coherencia.sh`, que compara la prosa con su fuente. No se instala | MIT |
 
 ## Harness
