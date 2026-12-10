@@ -68,7 +68,7 @@ Las palabras que el resto del texto da por sabidas:
 | **Capa vedada** | `__restriccion/`: lo que el agente además no debe **leer**, no solo no versionar. Las reglas de lectura la protegen donde hay adaptador |
 | **Hook** | Un script que el harness ejecuta solo en un momento dado: antes de una orden, después de escribir un fichero, al abrir la sesión. El marco instala cuatro |
 | **Guard** | Un hook que vigila una regla y pregunta o deniega: `guard-remoto` (R-06, R-07), `guard-legacy-grep` (R-03), `guard-autoria-docs` (R-11) |
-| **Puerta de commit** | El `pre-commit` que el instalador pone en cada proyecto dado de alta: comprueba que nada de la capa local entra al índice, pasa el barrido sobre lo preparado —altas, cambios, renombrados y cambios de tipo—, detiene el commit si hay fuga o si el barrido no termina, nombra los ficheros que se declaran exentos y dice si el barrido no tenía lista de marcas. Solo actúa donde git ejecuta `pre-commit`: un merge sin conflictos, por ejemplo, no pasa por ella (la lista, en «Límites declarados») |
+| **Puerta de commit** | El `pre-commit` que el instalador pone en cada proyecto dado de alta: comprueba que nada de la capa local entra al índice, pasa el barrido sobre lo preparado —altas, cambios, renombrados y cambios de tipo—, detiene el commit si hay fuga, si el barrido no termina o si la `description` de una `SKILL.md` preparada pasa de 1024 caracteres (límite de la especificación Agent Skills, no de la norma), nombra los ficheros que se declaran exentos y dice si el barrido no tenía lista de marcas. Solo actúa donde git ejecuta `pre-commit`: un merge sin conflictos, por ejemplo, no pasa por ella (la lista, en «Límites declarados») |
 | **Puerta del mensaje** | El `commit-msg` que el instalador pone junto a la puerta de commit: detiene el commit si una línea del mensaje parece atribuirlo a una IA —con el mismo patrón que `guard-autoria-docs`— o si la primera no es un commit convencional. Las líneas que git va a borrar (comentarios, tras un editor) no cuentan; las que conserva, sí |
 | **Barrido** | `marco/mecanismos/barrido.sh`: busca por patrón en lo versionable claves privadas, IPv4, credenciales —por el nombre de la clave—, accesos `usuario@host` y marcas del puesto, y avisa de hosts y rutas de servidor. Lo que no ve: «Límites declarados». Sale 0 limpio, 1 con ALTA, 2 solo MEDIA y 3 si no pudo barrer. Lo que no lee —binarios y ficheros exentos— lo cuenta y lo nombra. Solo lectura; lo usa la puerta |
 | **Reglas de lectura** | Permisos `deny` de lectura sobre la capa vedada y las credenciales, en la gramática del harness (R-04). Solo con adaptador |
@@ -190,7 +190,7 @@ más cercano al fichero que se escribe, igual que la cascada de alias.
 | `marco/skills/operacion-puesto/plantillas/negocio.conf.example` (o lo escribe el instalador) | `negocio.conf` | `guard-autoria-docs` | el guard avisa, en **cada** documento que no declare `responsable` en su cabecera, de que no pudo comprobar la firma |
 | `marco/plantillas/rutas-cliente.example.conf` | `rutas-cliente.conf` | `guard-remoto` | solo vigila las acciones destructivas genéricas, no las raíces de servidor |
 | `marco/plantillas/modelos.example.conf` | `modelos.conf` | `guard-autoria-docs` y la puerta del mensaje | usan la lista de nombres de IA de `lib/atribucion.sh` |
-| `marco/plantillas/marcas.example.txt` | `marcas.txt` | barrido y puerta de commit | la puerta no conoce los nombres del puesto: solo IP, credenciales y capa local |
+| `marco/plantillas/marcas.example.txt` | `marcas.txt` | barrido y puerta de commit | la puerta no conoce los nombres del puesto: solo IP, credenciales, capa local y la `description` de una `SKILL.md` |
 | `marco/skills/operacion-puesto/plantillas/clientes.conf.example` | `clientes.conf` | barrido y puerta (regex) | igual que `marcas.txt` |
 | `marco/skills/operacion-puesto/plantillas/conexiones.yaml.example` | `conexiones.yaml` | `resolve_alias.sh`, `guard-legacy-grep` | no hay alias que resolver: el guard de `ssh` no tiene destinos marcados y deja pasar; solo avisa si falta el propio resolutor o si este falla |
 
@@ -248,6 +248,8 @@ si el clon ya no está, el commit falla diciendo que no las encuentra.
 4. Antes de cada commit actúa la puerta sobre lo preparado: si entra algo de la capa
    local, o una IP, una credencial o una marca del puesto en una forma que el barrido
    conozca, el commit no ocurre y dice por qué; un host o una ruta de servidor sospechosos avisan sin bloquear.
+   Detiene también una `SKILL.md` cuya `description` pasa de 1024 caracteres (especificación
+   Agent Skills, no norma; `git config alambique.skills off` la apaga en un repositorio).
 
 ## Límites declarados
 
@@ -276,6 +278,10 @@ local, o tocando el patrón—. La cabecera de cada script dice con exactitud lo
   `revert` ni `git am`. Nada registra que se saltó. Y va donde git busca sus hooks: con
   `core.hooksPath` definido, la puerta se pone en ese directorio y actúa en todos los
   repositorios que lo usen, no solo en el dado de alta; el instalador lo avisa.
+- **La comprobación de `SKILL.md` lee solo la línea `description:` del frontmatter.** No
+  ve una description en bloque YAML (`>`, `|`) ni un escalar partido en varias líneas, un
+  frontmatter que no empieza en la línea 1, una skill sin frontmatter ni una preparada como
+  enlace simbólico; y cuenta las comillas como caracteres.
 - **La puerta del mensaje mira atribución y formato, no datos.** Una IP o un nombre de
   cliente en el mensaje no los busca nadie. Se salta igual con `--no-verify`, y no corre
   donde git no ejecuta `commit-msg`: `revert` y `cherry-pick` sin conflictos, `git am`,

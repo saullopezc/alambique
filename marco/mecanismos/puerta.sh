@@ -3,9 +3,11 @@
 #
 # puerta.sh — La puerta de commit (R-02, R-03).
 #
-# Se instala como hook pre-commit. Comprueba dos cosas y solo dos:
+# Se instala como hook pre-commit. Comprueba dos cosas de la norma:
 #   1. que no se esté versionando contenido de la capa local ni de la vedada
 #   2. que lo preparado no lleve datos C2/C3 dentro
+# y una que no es de la norma, sino de la especificación Agent Skills:
+#   3. que la description de una SKILL.md preparada no pase de 1024 caracteres
 #
 # Mira todo lo que entra al commit salvo los borrados: altas, cambios,
 # renombrados y cambios de tipo. Detiene con hallazgos ALTA; los MEDIA los
@@ -36,6 +38,8 @@
 #
 # Author       : Saul López
 # Created Date : 2026-08-31
+# Modified By  : Saul López
+# Modified Date: 2026-12-10
 
 set -uo pipefail
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -138,6 +142,52 @@ if [ -x "$AQUI/barrido.sh" ]; then
 else
     printf '\n  BLOQUEADO: no encuentro barrido.sh. Una puerta que no puede\n'
     printf '  comprobar no deja pasar.\n'
+    RC=1
+fi
+
+# --- 3. La description de una SKILL.md ---------------------------------------
+# No es una regla de la norma: es el límite de la especificación Agent Skills
+# (1024 caracteres), que se pasó dos veces revisándolo a mano: 1101 el
+# 2026-12-09 y 1044 el 2026-12-10 (R-12). Se lee la versión preparada, no la
+# del árbol, y solo la línea `description:` del frontmatter, con o sin CRLF.
+# Se cuentan caracteres, no bytes, sin depender de la región: se descartan los
+# bytes de continuación de UTF-8 (0x80-0xBF).
+# No ve: una description en bloque YAML de varias líneas (`>` o `|`), que se
+# cuenta como su primera línea; un frontmatter que no empieza en la línea 1;
+# una `description:` sangrada (anidada en otra clave). Y cuenta las comillas
+# como caracteres; con el frontmatter sin cerrar, lee hasta el final. Pasan
+# sin mirar: una SKILL.md sin frontmatter, una preparada como enlace simbólico
+# (se lee la ruta del enlace) y un escalar plano partido en varias líneas.
+# Un repositorio con skills ajenas la apaga sin apagar lo demás:
+#   git config alambique.skills off
+# y lo dice en cada commit.
+LARGAS=""
+SKILLS_ON=1
+[ "$(git config --get alambique.skills 2>/dev/null || true)" = off ] && SKILLS_ON=0
+[ "$SKILLS_ON" -eq 1 ] && while IFS= read -r -d '' f; do
+    case "/$f" in */SKILL.md) ;; *) continue ;; esac
+    # awk lee la entrada entera: cortarla mataría a `git show` y, con
+    # pipefail, la puerta se daría por rota.
+    d="$(git show ":$f" | awk '
+        { sub(/\r$/, "") }
+        NR == 1 && $0 == "---" { fm = 1; next }
+        fm && $0 == "---"      { fm = 0 }
+        fm && !h && sub(/^description: */, "") { d = $0; h = 1 }
+        END { printf "%s", d }')"
+    n="$(printf '%s' "$d" | LC_ALL=C tr -d '\200-\277' | LC_ALL=C wc -c)"
+    n=$((n + 0))
+    if [ "$n" -gt 1024 ]; then
+        LARGAS="${LARGAS}    $(visible "$f"): description de $n caracteres"$'\n'
+    fi
+done < "$LISTA"
+if [ "$SKILLS_ON" -eq 0 ]; then
+    printf '  aviso comprobación de SKILL.md apagada en este repositorio (alambique.skills off)\n'
+fi
+
+if [ -n "$LARGAS" ]; then
+    printf '\n  BLOQUEADO — description de SKILL.md por encima de 1024 caracteres:\n\n'
+    printf '%s' "$LARGAS"
+    printf '\n  El harness la recorta o rechaza la skill. Acórtala.\n'
     RC=1
 fi
 

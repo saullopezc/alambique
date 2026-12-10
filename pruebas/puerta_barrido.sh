@@ -25,6 +25,8 @@
 #
 # Author       : Saul López
 # Created Date : 2026-10-11
+# Modified By  : Saul López
+# Modified Date: 2026-12-10
 
 set -uo pipefail
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -491,6 +493,40 @@ comprobar 'el marcador usuario@servidor: 0'              0 "$(barrer_linea 'entr
 comprobar 'el marcador user@host, en scp: 0'             0 "$(barrer_linea 'scp fichero user@host:/tmp/')"
 comprobar 'una guía con ssh -T a la forja pasa la puerta' hecho   "$(entregar_fichero guia.md 'ssh -T git@github.com')"
 comprobar 'la misma guía con un host: detenido'          detenido "$(entregar_fichero guia.md "ssh operador@$NODO")"
+
+# --- La description de una SKILL.md: 1024 caracteres --------------------------------
+# Se cuentan caracteres, no bytes: una description con tildes de 1024 caracteres pasa
+# aunque pese más de 1024 bytes. Fuera del frontmatter, la misma línea no cuenta.
+printf '\ndescription de una SKILL.md: 1024 caracteres como máximo\n'
+desc() { local s; s="$(printf "%$1s" '' | sed "s/ /$2/g")"; printf -- '---\nname: x\ndescription: %s\n---\n\ncuerpo\n' "$s"; }
+skill_md() {  # <nombre> <contenido> → hecho | detenido
+    local r; r="$(repo_nuevo)"
+    mkdir -p "$r/$(dirname "$1")"
+    printf '%s' "$2" > "$r/$1"
+    G -C "$r" add -- "$1"
+    entregar "$r"
+}
+comprobar 'description de 1025: detenido'                  detenido "$(skill_md skills/a/SKILL.md "$(desc 1025 a)")"
+comprobar '… y lo dice'                                    sí       "$(dice "$TMP/salida" 'description de 1025 caracteres')"
+comprobar 'description de 1024: hecho'                     hecho    "$(skill_md skills/a/SKILL.md "$(desc 1024 a)")"
+comprobar '1024 caracteres con tilde (más bytes): hecho'   hecho    "$(skill_md skills/a/SKILL.md "$(desc 1024 á)")"
+comprobar '1025 caracteres con tilde: detenido'            detenido "$(skill_md skills/a/SKILL.md "$(desc 1025 á)")"
+comprobar 'la línea larga fuera del frontmatter: hecho'    hecho    "$(skill_md skills/a/SKILL.md "$(printf -- '---\nname: x\ndescription: corta\n---\n'; desc 1100 a)")"
+comprobar 'un .md que no es SKILL.md: hecho'               hecho    "$(skill_md skills/a/otro.md "$(desc 1100 a)")"
+comprobar 'CRLF con description de 1025: detenido'         detenido "$(skill_md skills/a/SKILL.md "$(desc 1025 a | sed 's/$/\r/')")"
+comprobar 'CRLF con description de 1024: hecho'            hecho    "$(skill_md skills/a/SKILL.md "$(desc 1024 a | sed 's/$/\r/')")"
+# El interruptor apaga esta comprobación y solo esta: el barrido sigue actuando.
+apagada() {  # <contenido de SKILL.md> [línea extra en nota.md] → hecho | detenido
+    local r; r="$(repo_nuevo)"
+    G -C "$r" config alambique.skills off
+    mkdir -p "$r/skills/a"; printf '%s' "$1" > "$r/skills/a/SKILL.md"
+    [ -n "${2:-}" ] && printf '%s\n' "$2" > "$r/nota.md"
+    G -C "$r" add -A
+    entregar "$r"
+}
+comprobar 'apagada: 1025 pasa'                             hecho    "$(apagada "$(desc 1025 a)")"
+comprobar '… y lo avisa'                                   sí       "$(dice "$TMP/salida" 'alambique.skills off')"
+comprobar 'apagada, una IP sigue deteniendo'               detenido "$(apagada "$(desc 10 a)" "$ACCESO")"
 
 printf '\n%s casos, %s fallan\n' "$N" "$MAL"
 [ "$MAL" -eq 0 ]
