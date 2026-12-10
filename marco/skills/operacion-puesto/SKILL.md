@@ -140,16 +140,20 @@ medio de los demás. Con un fichero por item, cerrar es mover.
 | Directorio | Qué contiene | Se puede ejecutar desde ahí |
 |---|---|---|
 | `urgencias/` | Lo que aparece **al analizar datos** y hay que **transmitir o accionar ya para evitar pérdidas**, o lo que caduca o bloquea a alguien | Sí — y antes que nada |
-| `seguimiento/` | Lo que se vigila **AHORA** y **cómo re-chequearlo**. Sobrevive a la compactación | Es vigilancia, no tarea |
+| `seguimiento/` | Lo que corre **AHORA** y **cómo re-chequearlo**: un proceso que se vigila, o el plan en ejecución con su tarea en mano. Sobrevive a la compactación | Solo la tarea en mano de su plan; un proceso vigilado se re-chequea, no se ejecuta |
 | `pendientes/` | **Planes cortos aparcados**: lo que surge mientras se ejecuta otra cosa —una idea, información nueva, más datos—. Se anota para no tenerlo en mano; si espera una decisión, lo dice el item | Al cerrar la tarea en mano, según prioridad: al tomarse se convierte en tareas concretas |
-| `planificacion/` | **Cambios superiores** que requieren muchas tareas, aprobados o no. Al aprobarse se **trocean** en tareas concretas, y el plan pasa a su histórico | **Nunca en bloque.** Un diseño bien escrito invita a ejecutarse; por eso no convive con la lista de lo que hay que hacer |
+| `planificacion/` | **Cambios superiores** que requieren muchas tareas, aprobados o no. Al aprobarse se **trocean** en tareas concretas, y el item pasa a su histórico (con SDD) o a `seguimiento/` (sin método propio) | **Nunca en bloque.** Un diseño bien escrito invita a ejecutarse; por eso no convive con la lista de lo que hay que hacer |
 | `sugerencias/` | Ideas **sin diseñar**. Al decidirse pasan a `pendientes/`, a `planificacion/` o a su histórico | No |
 
 **El criterio entre pendiente y planificación es el TAMAÑO, no la aprobación.** Ninguno
 de los dos es una tarea concreta: **las tareas concretas salen de un plan** —corto o
 grande— y se llevan donde diga el método de trabajo del proyecto. Con
 `skill-guia-desarrollo`, es SDD: el `tareas.md` de la spec en `docs/sdd/specs/<cambio>/`,
-y cómo encaja cada directorio en sus fases, en su `references/sdd.md`.
+y cómo encaja cada directorio en sus fases, en su `references/sdd.md`. **Sin método propio
+—trabajo que no es código—**, las tareas van en una sección «Tareas» del propio item, y
+al aprobarse el fichero se **mueve** de `pendientes/` o `planificacion/` a `seguimiento/`
+mientras corre; al cerrar, a `seguimiento/historico/`. Un solo fichero en todo el ciclo:
+el plan no se copia.
 
 Junto a una tarea viva puede aparecer además `operacion/<TS>_<tema>/` con lo retirado de
 ella (ver «Retirar no es tirar»). No es un sexto directorio de items y el instalador no lo
@@ -177,7 +181,7 @@ abierto: <YYYY-MM-DD>
 actualizado: <YYYY-MM-DD>
 clasificacion: <C0-C3>
 responsable: <quien responde>
-origen: <ruta del plan>        # solo en una subtarea troceada de un plan
+origen: <item o spec de donde sale>   # solo si nace de otro item (p. ej. un pendiente surgido de un plan)
 ---
 ```
 
@@ -191,6 +195,7 @@ pierde al compactar:
 ## Estado por bloque           <- tabla: bloque | estado (hecho/en curso/pendiente)
 ## Cómo re-chequear            <- los comandos exactos, para no reconstruirlo de memoria
 ## Hallazgos abiertos          <- lo que apareció y no es parte de esta tarea
+## Tareas                      <- solo si llega de pendientes/ o planificacion/ con su plan
 ```
 
 `urgencias/`, `pendientes/`, `planificacion/` y `sugerencias/` — un fichero por item:
