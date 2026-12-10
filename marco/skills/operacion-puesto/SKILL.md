@@ -139,20 +139,28 @@ medio de los demás. Con un fichero por item, cerrar es mover.
 
 | Directorio | Qué contiene | Se puede ejecutar desde ahí |
 |---|---|---|
-| `urgencias/` | Lo que **caduca o bloquea a alguien**: tiene fecha límite | Sí — y antes que nada |
+| `urgencias/` | Lo que aparece **al analizar datos** y hay que **transmitir o accionar ya para evitar pérdidas**, o lo que caduca o bloquea a alguien | Sí — y antes que nada |
 | `seguimiento/` | Lo que se vigila **AHORA** y **cómo re-chequearlo**. Sobrevive a la compactación | Es vigilancia, no tarea |
-| `pendientes/` | **Tareas pequeñas o medianas**: se pueden tomar y hacer. Si una espera una decisión, lo dice el propio item | Sí |
-| `planificacion/` | **Tareas grandes y subdivisibles**, aprobadas o no. Al aprobarse se **trocean** en subtareas que van a `pendientes/`, una por fichero con `origen:` apuntando al plan, y el plan pasa a su histórico | **Nunca en bloque.** Un diseño bien escrito invita a ejecutarse; por eso no convive con la lista de lo que hay que hacer |
+| `pendientes/` | **Planes cortos aparcados**: lo que surge mientras se ejecuta otra cosa —una idea, información nueva, más datos—. Se anota para no tenerlo en mano; si espera una decisión, lo dice el item | Al cerrar la tarea en mano, según prioridad: al tomarse se convierte en tareas concretas |
+| `planificacion/` | **Cambios superiores** que requieren muchas tareas, aprobados o no. Al aprobarse se **trocean** en tareas concretas, y el plan pasa a su histórico | **Nunca en bloque.** Un diseño bien escrito invita a ejecutarse; por eso no convive con la lista de lo que hay que hacer |
 | `sugerencias/` | Ideas **sin diseñar**. Al decidirse pasan a `pendientes/`, a `planificacion/` o a su histórico | No |
 
-**El criterio entre pendiente y planificación es el TAMAÑO, no la aprobación.**
+**El criterio entre pendiente y planificación es el TAMAÑO, no la aprobación.** Ninguno
+de los dos es una tarea concreta: **las tareas concretas salen de un plan** —corto o
+grande— y se llevan donde diga el método de trabajo del proyecto. Con
+`skill-guia-desarrollo`, es SDD: el `tareas.md` de la spec en `docs/sdd/specs/<cambio>/`,
+y cómo encaja cada directorio en sus fases, en su `references/sdd.md`.
 
 Junto a una tarea viva puede aparecer además `operacion/<TS>_<tema>/` con lo retirado de
 ella (ver «Retirar no es tirar»). No es un sexto directorio de items y el instalador no lo
 crea: nace cuando hace falta y muere con su tarea.
 
-**Orden de atención:** urgencias → seguimiento de lo que corre → pendientes.
-Mientras se espera a que termine algo, se avanza en pendientes.
+**Una tarea en mano.** Lo que surge mientras se ejecuta va a `pendientes/`, no a la tarea
+en curso: un agente con muchas tareas a medias no hace ninguna bien.
+
+**Orden de atención:** urgencias → seguimiento de lo que corre → en **descubrimiento**
+(analizar, diagnosticar, explorar), pendientes; en un **cambio planificado**, sus tareas.
+Mientras se espera a que termine algo, se avanza en lo siguiente de ese orden.
 
 **Se revisan al arrancar la sesión Y al reanudar sesión o al repetir una tarea
 programada**, no solo al inicio.
