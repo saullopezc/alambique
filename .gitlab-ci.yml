@@ -1,0 +1,8 @@
+# CI de calidad en el GitLab privado del responsable, espejo de este repositorio: Semgrep,
+# Trivy, shellcheck y SonarQube. La plantilla vive en ci/quality-ci, que no es público: en
+# otro GitLab este fichero no resuelve y se puede quitar. Los bancos de pruebas/ no corren
+# aquí: se pasan en local (AGENTS.md, «Cómo se valida un cambio»).
+# Autor: Saul López
+include:
+  - project: 'ci/quality-ci'
+    file: 'templates/gitlab-ci.yml'
