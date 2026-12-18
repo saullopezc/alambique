@@ -223,6 +223,26 @@ c_lib_ajena() {
     alta "$h"; r=$?; [ $r -eq 1 ] || sin "con una lib ajena debía salir 1 y salió $r"
     grep -q 'hooks (+R-03)  *NO ACTIVO' "$h.alta" || sin "el resumen no dice NO ACTIVO: $(grep 'hooks (+R-03)' "$h.alta")"
     ! grep -q 'guard-' "$h/.claude/settings.json" || sin "registró guards que no pueden actuar"
+    ! grep -q '"type": "prompt"' "$h/.claude/settings.json" || sin "registró el sensor semántico sin los guards"
+}
+# El sensor semántico de inyección: un hook `prompt` que avisa y no termina el
+# turno; el guard, en sus tres eventos. Una segunda alta no lo duplica y la baja
+# lo retira.
+c_sensor_semantico() {
+    local h n; h="$(casa)"; mkdir -p "$h/.claude"
+    alta "$h" || sin "alta: salida $?"
+    alta "$h" || sin "segunda alta: salida $?"
+    n="$(python3 -I -c '
+import json, sys
+d = json.load(open(sys.argv[1]))["hooks"]
+p = [(ev, e.get("matcher"), x) for ev, es in d.items() for e in es for x in e["hooks"] if x.get("type") == "prompt"]
+g = sorted(ev for ev, es in d.items() for e in es for x in e["hooks"] if x.get("command", "").endswith("/guard-inyeccion.sh"))
+ok = len(p) == 1 and p[0][0] == "PostToolUse" and p[0][2].get("continueOnBlock") is True and "$ARGUMENTS" in p[0][2]["prompt"]
+print("ok" if ok and g == ["PostToolUse", "PreToolUse", "UserPromptSubmit"] else f"prompt={len(p)} guard={g}")
+' "$h/.claude/settings.json")"
+    [ "$n" = ok ] || sin "registro del sensor y del guard: $n"
+    baja "$h" --aplicar || sin "baja: salida $?"
+    ! grep -q '"type": "prompt"\|guard-inyeccion' "$h/.claude/settings.json" 2>/dev/null || sin "la baja dejó el sensor o el guard"
 }
 c_sin_anotacion() {
     # Sin anotación la baja retira los hooks de ruta exacta y no toca ninguna
@@ -278,7 +298,7 @@ c_espacios() {
     done <<EOF
 $(ordenes "$h/.claude/settings.json")
 EOF
-    [ "$n" -eq 4 ] || sin "esperaba 4 órdenes de hook y hay $n"
+    [ "$n" -eq 7 ] || sin "esperaba 7 órdenes de hook y hay $n"
     printf 'nota\n' > "$p/nota.txt"; g "$h" -C "$p" add nota.txt
     g "$h" -C "$p" commit -q -m 'docs: nota' >/dev/null 2>&1 || sin "la puerta de commit no deja pasar un commit inocuo"
     baja "$h" --aplicar "$p" || sin "baja: salida $?"
@@ -813,6 +833,7 @@ prueba "ida y vuelta: settings.json que no existía"               c_settings_qu
 prueba "ida y vuelta: un fichero vacío que ya existía se queda"   c_fichero_vacio_que_existia
 prueba "hook de la persona con nombre de guard: PARCIAL y vuelve" c_hook_de_la_persona
 prueba "lib/hook.sh ajena: hooks NO ACTIVO y sin registrar"       c_lib_ajena
+prueba "sensor semántico: prompt que avisa, sin duplicar, se retira" c_sensor_semantico
 prueba "baja sin anotación: conservadora, y lo dice"              c_sin_anotacion
 prueba "anotación parcial: lo que ya estaba no se atribuye"       c_anotacion_parcial
 prueba "skills: los mensajes nombran las de este repositorio"     c_skills_del_repositorio

@@ -22,9 +22,12 @@
 #   hook_orden            la orden de shell que se va a ejecutar
 #   hook_orden_ilegible   cierto si llegó una orden y no se pudo leer
 #   hook_fichero          el fichero que se acaba de escribir
+#   hook_crudo <clave>    el valor JSON de una clave de primer nivel, tal cual
+#   hook_campo <clave>    una cadena de primer nivel, sin comillas
 #   hook_preguntar <m>    pide confirmación a la persona, y termina
 #   hook_denegar <m>      deniega, y termina
 #   hook_contexto <m>     devuelve un aviso al modelo, y termina
+#   hook_contexto_en <e> <m>  lo mismo en otro evento (UserPromptSubmit)
 #   hook_sesion <m>       mete un texto en el contexto al abrir la sesión; NO termina
 #   hook_avisar <m>       avisa a la persona; NO termina. El aviso sale DENTRO
 #                         de la respuesta si después hay una, y solo si no
@@ -116,6 +119,39 @@ hook_orden_ilegible() {
     case "$HOOK_ENTRADA" in *'"command"'*) return 0 ;; esac
     return 1
 }
+# El valor de una clave de PRIMER nivel, tal cual va en el JSON: una cadena con
+# sus comillas y escapes, o un objeto entero. Recorre la carga sabiendo en qué
+# profundidad está y si está dentro de una cadena: buscar la clave por texto
+# casaría con una igual dentro de `tool_input` o `tool_response`, que es justo
+# donde escribe quien no es la persona.
+hook_crudo() { # <clave>
+    printf '%s' "$HOOK_ENTRADA" | LC_ALL=C awk -v clave="$1" '
+      BEGIN { RS = "\0" }
+      {
+        s = $0; n = length(s); d = 0; q = 0; ini = 0; ult = ""; desde = 0
+        for (i = 1; i <= n; i++) {
+            c = substr(s, i, 1)
+            if (q) {
+                if (c == "\\") { i++; continue }
+                if (c == "\"") { q = 0; if (d == 1) ult = substr(s, ini + 1, i - ini - 1) }
+                continue
+            }
+            if (c == "\"") { q = 1; ini = i; continue }
+            if (c == "{" || c == "[") { d++; continue }
+            if (d == 1 && c == ":") { if (ult == clave) desde = i + 1; continue }
+            if (desde && ((d == 1 && c == ",") || (d == 1 && c == "}"))) break
+            if (c == "}" || c == "]") d--
+        }
+        if (desde) {
+            v = substr(s, desde, i - desde)
+            sub(/^[ \t\r\n]+/, "", v); sub(/[ \t\r\n]+$/, "", v)
+            printf "%s", v
+        }
+      }'
+}
+# Una cadena de primer nivel, sin comillas (para identificadores: no
+# deshace escapes).
+hook_campo() { hook_crudo "$1" | sed -n 's/^"\(.*\)"$/\1/p'; }
 hook_fichero() {
     _f="$(printf '%s' "$HOOK_ENTRADA" | hook_valor_json tool_response filePath)"
     [ -n "$_f" ] || _f="$(printf '%s' "$HOOK_ENTRADA" | hook_valor_json tool_input file_path)"
@@ -149,8 +185,10 @@ _hook_decidir() { # <decision> <motivo>
 }
 hook_preguntar() { _hook_decidir ask  "$1"; }
 hook_denegar()   { _hook_decidir deny "$1"; }
-hook_contexto() {
-    _hook_emitir "$(printf '"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"%s"}' "$(hook_escapar "$1")")"
+hook_contexto() { hook_contexto_en PostToolUse "$1"; }
+# El mismo aviso al modelo, en otro evento que lo admite (UserPromptSubmit).
+hook_contexto_en() { # <evento> <mensaje>
+    _hook_emitir "$(printf '"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}' "$1" "$(hook_escapar "$2")")"
     exit 0
 }
 # En SessionStart lo que un hook escribe por la salida estándar entra tal cual

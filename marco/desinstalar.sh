@@ -205,7 +205,7 @@ es_del_marco() { # <origen en el repositorio> <fichero instalado>
 }
 printf '\nhooks en %s/hooks\n' "$CONF"
 HAY=0
-for g in guard-remoto.sh guard-legacy-grep.sh guard-autoria-docs.sh arranque-skills.sh lib/hook.sh lib/atribucion.sh; do
+for g in guard-remoto.sh guard-legacy-grep.sh guard-autoria-docs.sh guard-inyeccion.sh arranque-skills.sh lib/hook.sh lib/atribucion.sh; do
     [ -f "$CONF/hooks/$g" ] || continue
     if ! es_del_marco "$AQUI/mecanismos/$g" "$CONF/hooks/$g"; then
         printf '  hooks/%s no es del marco: no se toca\n' "$g"

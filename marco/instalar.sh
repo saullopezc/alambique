@@ -19,8 +19,8 @@
 #   - un bloque marcado en el fichero de contexto global del harness: las
 #     siete reglas de criterio y, donde no hay adaptador, el texto de las
 #     cuatro que en ese puesto tampoco vigila una máquina
-#   - con adaptador: reglas de lectura y cuatro hooks en la configuración del
-#     harness; los cuatro, con su `lib/hook.sh` y el `lib/atribucion.sh` del
+#   - con adaptador: reglas de lectura, cinco hooks y el sensor semántico de
+#     inyección en la configuración del harness; los cinco, con su `lib/hook.sh` y el `lib/atribucion.sh` del
 #     guard de autoría, copiados a <conf>/hooks/
 #     Lo que el marco copió —hooks y skill— se sustituye por la versión del
 #     repositorio, sin copia previa; no se edita en su copia instalada. Un
@@ -155,7 +155,7 @@ anotar() { # <línea>
 bloque_ignore()        { cat "$AQUI/plantillas/gitignore"; }
 bloque_ignore_global() { cat "$AQUI/plantillas/gitignore-global"; }
 PLANTILLA_CONTEXTO="$AQUI/plantillas/contexto-global.bloque.md"
-# Donde no hay adaptador nadie hace cumplir R-04, R-06, R-07 ni el guard de
+# Donde no hay adaptador nadie hace cumplir R-04, R-05, R-06, R-07 ni el guard de
 # R-03: su texto tiene que llegar al agente, y va en este añadido. Con
 # adaptador no va: gastar contexto en lo que vigila una máquina no lo hace más
 # cierto.
@@ -346,20 +346,27 @@ else
     HUECOS=$((HUECOS+1))
 fi
 
-# --- 3. PUESTO: reglas de lectura (R-04) y hooks (R-06, R-07, R-11) ---------
+# --- 3. PUESTO: reglas de lectura (R-04) y hooks (R-05, R-06, R-07, R-11) ---------
 # Ambas dependen de cómo el harness expresa permisos y hooks. Solo el
 # adaptador lo sabe; sin adaptador, se declara el hueco.
 #
-# Los hooks del marco, con su evento y matcher: tres guards y el arranque de
-# skills. ES DATO: añadir uno es una línea aquí, el fichero en mecanismos/, su
-# línea en la lista de desinstalar.sh y su firma en FIRMAS del adaptador (cuatro
-# sitios; los dos últimos para poder quitarlo). Evento y matcher van en la
-# gramática del harness del adaptador, que es quien los da de alta.
+# Los hooks del marco, con su evento y matcher: cuatro guards, el arranque de
+# skills y el sensor semántico de inyección. ES DATO: añadir uno es una línea
+# aquí, el fichero en mecanismos/, su línea en la lista de desinstalar.sh y su
+# firma en FIRMAS del adaptador (cuatro sitios; los dos últimos para poder
+# quitarlo). Evento y matcher van en la gramática del harness del adaptador, que
+# es quien los da de alta. Un guard puede ir en varias líneas: una por evento.
+# Una línea `prompt:<fichero>` no es un guard sino un hook que evalúa un modelo
+# con el texto de ese fichero: no se copia, el adaptador lo registra tal cual.
 hooks_marco() {
     cat <<H
 PreToolUse;Bash;$CONF/hooks/guard-remoto.sh
 PreToolUse;Bash;$CONF/hooks/guard-legacy-grep.sh
 PostToolUse;Write|Edit;$CONF/hooks/guard-autoria-docs.sh
+PostToolUse;Read|Grep|Bash|WebFetch|WebSearch|Agent|Task|mcp__.*;$CONF/hooks/guard-inyeccion.sh
+PreToolUse;Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|mcp__.*;$CONF/hooks/guard-inyeccion.sh
+UserPromptSubmit;;$CONF/hooks/guard-inyeccion.sh
+PostToolUse;WebFetch|WebSearch|mcp__.*;prompt:$AQUI/mecanismos/sensor-inyeccion.prompt.txt
 SessionStart;startup|resume;$CONF/hooks/arranque-skills.sh
 H
 }
@@ -372,7 +379,7 @@ if [ "$CON_ADAPTADOR" -eq 1 ] && [ ! -x "$AQUI/adaptadores/$ADAPTADOR.sh" ]; the
 elif [ "$CON_ADAPTADOR" -eq 1 ]; then
     mkdir -p "$CONF/hooks" 2>/dev/null
     ESPECS=""; N_HOOKS=0; N_PUESTOS=0; SIN_PONER=""
-    # El contrato de hook del harness: los cuatro hooks lo cargan desde lib/ y
+    # El contrato de hook del harness: los cinco hooks lo cargan desde lib/ y
     # sin él no actúan, así que va primero. Si no se puede poner, no se copia ni
     # se registra ninguno: un guard dado de alta sobre una `lib` ajena es un
     # control que nadie sabe qué hace.
@@ -396,6 +403,17 @@ elif [ "$CON_ADAPTADOR" -eq 1 ]; then
         nombre="$(basename "$ruta")"
         N_HOOKS=$((N_HOOKS+1))
         if [ "$LIB_PUESTA" -eq 0 ]; then SIN_PONER="$SIN_PONER $nombre"; continue; fi
+        case "$ruta" in prompt:*)
+            # Sin copia: el adaptador lee el texto y lo registra. Va con los
+            # guards: sin `lib/hook.sh` no se registra ninguno, tampoco este.
+            if [ -r "${ruta#prompt:}" ]; then
+                N_PUESTOS=$((N_PUESTOS+1)); ESPECS="${ESPECS}${ev};${ma};${ruta}
+"
+            else
+                avi "no encuentro mecanismos/$nombre"; FALLOS=$((FALLOS+1)); SIN_PONER="$SIN_PONER $nombre"
+            fi
+            continue ;;
+        esac
         if [ "$nombre" = guard-autoria-docs.sh ] && [ "$ATRIB_PUESTA" -eq 0 ]; then SIN_PONER="$SIN_PONER $nombre"; continue; fi
         if [ ! -r "$AQUI/mecanismos/$nombre" ]; then
             avi "no encuentro mecanismos/$nombre"; FALLOS=$((FALLOS+1)); SIN_PONER="$SIN_PONER $nombre"; continue
@@ -428,14 +446,14 @@ EOF
             ST_GUARD="activo"; ok "hooks dados de alta ($ADAPTADOR): $N_PUESTOS"
         elif [ "$N_PUESTOS" -eq 0 ]; then
             ST_GUARD="NO ACTIVO (ninguno de $N_HOOKS)"
-            avi "ningún hook dado de alta: R-06, R-07, R-11 y el guard de R-03 quedan descubiertas"
+            avi "ningún hook dado de alta: R-05, R-06, R-07, R-11 y el guard de R-03 quedan descubiertas"
         else
             ST_GUARD="PARCIAL ($N_PUESTOS de $N_HOOKS; sin$SIN_PONER)"
             avi "hooks dados de alta ($ADAPTADOR): $N_PUESTOS de $N_HOOKS. SIN PONER:$SIN_PONER"
         fi
     elif [ $r -eq 2 ]; then
         avi "al adaptador $ADAPTADOR le falta una dependencia (la nombra arriba): NI las"
-        avi "  reglas de lectura NI los hooks se han puesto. R-04, R-06, R-07 y R-11 quedan"
+        avi "  reglas de lectura NI los hooks se han puesto. R-04, R-05, R-06, R-07 y R-11 quedan"
         avi "  descubiertas. Instálala y repite"
         FALLOS=$((FALLOS+1))
     elif [ $r -eq 3 ]; then
@@ -445,13 +463,13 @@ EOF
         FALLOS=$((FALLOS+1))
     else
         avi "el adaptador $ADAPTADOR falló escribiendo en $CONF: NI las reglas de lectura"
-        avi "  NI los hooks se han puesto (R-04, R-06, R-07 y R-11 quedan descubiertas)"
+        avi "  NI los hooks se han puesto (R-04, R-05, R-06, R-07 y R-11 quedan descubiertas)"
         FALLOS=$((FALLOS+1))
     fi
 else
     ST_DENY="NO SOPORTADO"; ST_GUARD="NO SOPORTADO"
     avi "$HARNESS: sin adaptador de reglas de lectura ni de hooks"
-    avi "  R-04, R-06, R-07, R-11 y el guard de R-03 quedan PROCEDIMENTALES en este puesto:"
+    avi "  R-04, R-05, R-06, R-07, R-11 y el guard de R-03 quedan PROCEDIMENTALES en este puesto:"
     avi "  ninguna máquina las hace cumplir"
     if [ "$ST_CONTEXTO" = "activo" ]; then
         avi "  El agente las conoce por el contexto: el bloque de $CONTEXTO lleva el texto de"
@@ -702,18 +720,19 @@ say "---------------------"
 printf '  %-34s %s\n' "R-02 ignore global (puesto)"     "$ST_IGNORE_GLOBAL"
 printf '  %-34s %s\n' "criterio en el contexto global"  "$ST_CONTEXTO"
 printf '  %-34s %s\n' "R-04 reglas de lectura"          "$ST_DENY"
-printf '  %-34s %s\n' "R-06/R-07/R-11 hooks (+R-03)"    "$ST_GUARD"
+printf '  %-34s %s\n' "R-05/R-06/R-07/R-11 hooks (+R-03)" "$ST_GUARD"
 printf '  %-34s %s\n' "R-02 ignore del proyecto"        "$ST_IGNORE_PROY"
 printf '  %-34s %s\n' "R-02 capa local"                 "$ST_LOCAL"
 printf '  %-34s %s\n' "R-02/R-03 puerta de commit"      "$ST_PUERTA"
 printf '  %-34s %s\n' "R-11 mensaje de commit"          "$ST_MENSAJE"
 say ""
 say "Qué NO comprueba nadie, y depende de ti:"
-say "  R-01 clasificar    R-05 entrada no confiable   R-08 aprobación"
-say "  R-09 sin turno     R-10 permiso por tarea      R-12 fallo repetido -> mecanismo"
+say "  R-01 clasificar    R-08 aprobación   R-09 sin turno"
+say "  R-10 permiso por tarea      R-12 fallo repetido -> mecanismo"
+say "  y de R-05, el fondo: el guard ve la forma de una orden, no su intención"
 say "  y de R-11, el fondo: el hook vigila la firma, no que alguien responda"
 if [ "$ST_DENY" = "NO SOPORTADO" ]; then
-    say "  y en este harness, ADEMÁS: R-04 lectura  R-06/R-07/R-11 hooks (y el guard de R-03)"
+    say "  y en este harness, ADEMÁS: R-04 lectura  R-05/R-06/R-07/R-11 hooks (y el guard de R-03)"
     if [ "$ST_CONTEXTO" = "activo" ]; then
         say "  su texto va en el bloque de contexto: el agente las conoce, nadie las vigila"
     else

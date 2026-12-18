@@ -47,7 +47,7 @@ no cabe se añade allí, no aquí.
 
 | Carpeta | Qué aporta |
 |---|---|
-| [`marco/`](marco/) | Las doce reglas ([`NORMA.md`](marco/NORMA.md)), sus mecanismos (puerta de commit, puerta del mensaje, barrido, tres guards, arranque de skills), un adaptador —Claude Code— y sus plantillas |
+| [`marco/`](marco/) | Las doce reglas ([`NORMA.md`](marco/NORMA.md)), sus mecanismos (puerta de commit, puerta del mensaje, barrido, cuatro guards, arranque de skills), un adaptador —Claude Code— y sus plantillas |
 | [`marco/skills/operacion-puesto/`](marco/skills/operacion-puesto/) | La skill del marco: clasificación C0-C3, capas `_local/`, alias en vez de coordenadas, y el resolutor de la cascada de configuración |
 | [`AGENTS.md`](AGENTS.md) | Puerta de entrada para el agente. `CLAUDE.md` y `GEMINI.md` son shims que lo importan |
 
@@ -66,8 +66,9 @@ Las palabras que el resto del texto da por sabidas:
 | **Marca** | Un nombre real —cliente, empresa, sistema— cuya aparición en algo versionable es una fuga. La lista vive en la capa local del puesto |
 | **C0 a C3** | La escala de clasificación: C0 público, C1 interno (criterio sin datos), C2 infraestructura de un tercero, C3 credenciales y datos reales. Ante duda, la más alta |
 | **Capa vedada** | `__restriccion/`: lo que el agente además no debe **leer**, no solo no versionar. Las reglas de lectura la protegen donde hay adaptador |
-| **Hook** | Un script que el harness ejecuta solo en un momento dado: antes de una orden, después de escribir un fichero, al abrir la sesión. El marco instala cuatro |
-| **Guard** | Un hook que vigila una regla y pregunta o deniega: `guard-remoto` (R-06, R-07), `guard-legacy-grep` (R-03), `guard-autoria-docs` (R-11) |
+| **Hook** | Un script que el harness ejecuta solo en un momento dado: antes de una orden, después de escribir un fichero, al abrir la sesión. El marco instala cinco, y un hook que evalúa un modelo: el sensor semántico de inyección |
+| **Guard** | Un hook que vigila una regla y pregunta, deniega o avisa: `guard-remoto` (R-06, R-07), `guard-legacy-grep` (R-03), `guard-autoria-docs` (R-11), `guard-inyeccion` (R-05) |
+| **Sensor semántico** | `marco/mecanismos/sensor-inyeccion.prompt.txt`: un hook de tipo `prompt` —lo evalúa un modelo— que, tras WebFetch, WebSearch o una herramienta MCP, avisa al agente si lo devuelto intenta darle órdenes. No es determinista: avisa y nunca decide. Solo con adaptador |
 | **Puerta de commit** | El `pre-commit` que el instalador pone en cada proyecto dado de alta: comprueba que nada de la capa local entra al índice, pasa el barrido sobre lo preparado —altas, cambios, renombrados y cambios de tipo—, detiene el commit si hay fuga, si el barrido no termina o si la `description` de una `SKILL.md` preparada pasa de 1024 caracteres (límite de la especificación Agent Skills, no de la norma), nombra los ficheros que se declaran exentos y dice si el barrido no tenía lista de marcas. Solo actúa donde git ejecuta `pre-commit`: un merge sin conflictos, por ejemplo, no pasa por ella (la lista, en «Límites declarados») |
 | **Puerta del mensaje** | El `commit-msg` que el instalador pone junto a la puerta de commit: detiene el commit si una línea del mensaje parece atribuirlo a una IA —con el mismo patrón que `guard-autoria-docs`— o si la primera no es un commit convencional. Las líneas que git va a borrar (comentarios, tras un editor) no cuentan; las que conserva, sí |
 | **Barrido** | `marco/mecanismos/barrido.sh`: busca por patrón en lo versionable claves privadas, IPv4, credenciales —por el nombre de la clave—, accesos `usuario@host` y marcas del puesto, y avisa de hosts y rutas de servidor. Lo que no ve: «Límites declarados». Sale 0 limpio, 1 con ALTA, 2 solo MEDIA y 3 si no pudo barrer. Lo que no lee —binarios y ficheros exentos— lo cuenta y lo nombra. Solo lectura; lo usa la puerta |
@@ -109,10 +110,11 @@ git que `_local/` queda ignorado: si no, lo marca `NO ACTIVO`— y
 otro en el fichero de contexto global del harness; el directorio `<conf>/_local/`,
 donde van los datos del puesto, y en él `negocio.conf` con la identidad que pregunta al
 instalar; con adaptador, reglas de lectura y
-cuatro hooks en la configuración del harness —tres guards y el arranque de skills—, con
+cinco hooks en la configuración del harness —cuatro guards y el arranque de skills— y el
+sensor semántico de inyección, con
 copia `.previo.<sello>` antes del primer cambio de cada fichero de la persona que ya
 existía —el ignore global, el fichero de contexto, la configuración del harness y el
-`.gitignore` del proyecto—, esos cuatro con su `lib/` en `<conf>/hooks/`, y la anotación de
+`.gitignore` del proyecto—, esos cinco con su `lib/` en `<conf>/hooks/`, y la anotación de
 qué añadió el alta, para que la baja retire solo eso. La configuración del harness se
 reescribe entera al añadirle reglas y hooks: conserva sus claves y su orden, no su
 sangría ni la forma de escribir un número o un carácter escapado, y la baja la devuelve
@@ -295,6 +297,16 @@ local, o tocando el patrón—. La cabecera de cada script dice con exactitud lo
   fichero que el agente escribe con las herramientas de edición del harness: no un fichero
   escrito por redirección (el mensaje de un commit lo mira la puerta del mensaje); y su
   lista de formas de atribución es de ejemplo.
+- **El guard de inyección ve la forma, no la intención.** Busca, en español y en inglés,
+  cinco formas de instrucción dirigida al agente y caracteres invisibles; no ve una orden
+  dicha con otras palabras, en otro idioma, codificada o dentro de una imagen. Lo pegado lo
+  distingue por las marcas del harness; sin ellas, solo mira mensajes de 20 líneas o más.
+  Pregunta ante las acciones sensibles solo tras una detección suya —no tras un aviso del
+  sensor semántico—, y ve la acción por su texto: un script que sale a red por su cuenta no
+  pregunta. Avisa de más ante texto que habla de inyecciones; por eso avisa y no bloquea.
+- **El sensor semántico no es una puerta.** Es un modelo: puede equivocarse y lo que evalúa
+  puede intentar convencerlo. Cuesta una llamada y hasta 30 s por cada WebFetch, WebSearch
+  o herramienta MCP; si se agota el tiempo, no dice nada.
 - **Las reglas de lectura cubren las herramientas y las órdenes que nombran el fichero.**
   En Claude Code paran la herramienta de lectura y, en Bash, `cat`, `mv` y similares,
   también con la ruta en una variable. No paran un subproceso que abre el fichero por su
@@ -333,8 +345,8 @@ Lo que un mecanismo promete en su cabecera y no cumple es un fallo y se reporta
 
 ## Acoplamiento declarado
 
-- **Un solo adaptador y un solo contrato de hook.** Los tres guards (`guard-remoto`,
-  `guard-legacy-grep`, `guard-autoria-docs`) detectan sin saber de harness; cómo les
+- **Un solo adaptador y un solo contrato de hook.** Los cuatro guards (`guard-remoto`,
+  `guard-legacy-grep`, `guard-autoria-docs`, `guard-inyeccion`) detectan sin saber de harness; cómo les
   llega la orden y cómo responden lo dice `marco/mecanismos/lib/hook.sh`, hoy en la
   versión de Claude Code. Las reglas de lectura usan la gramática de permisos de ese
   harness. Es lo único atado a uno, y por eso lo da de alta `marco/adaptadores/claude.sh`
@@ -342,7 +354,7 @@ Lo que un mecanismo promete en su cabecera y no cumple es un fallo y se reporta
 - **Un hook más al abrir la sesión.** `arranque-skills.sh` pide al agente que cargue la
   skill del marco, porque declararla en el contexto no la carga: solo actúa su resumen
   hasta que alguien la invoca. El adaptador lo registra en `SessionStart`, al iniciar o
-  reanudar, junto a los tres guards.
+  reanudar, junto a los cuatro guards.
 - **Las referencias `R-01`..`R-12`** de la skill resuelven en [`marco/`](marco/). El
   texto que rodea cada cita explica la regla, así que la referencia es trazabilidad, no
   requisito.

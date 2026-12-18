@@ -11,8 +11,8 @@ quedaron activas. Cubren las formas corrientes de lo que vigilan: si saltan, se
 lee el motivo; si callan, no han dicho que esté limpio. Gastar contexto en ellas
 no las hace más ciertas.
 
-**Las que dependen de criterio son estas siete.** Seis no las comprueba nadie y
-de R-11 una máquina solo vigila la forma. Están aquí, con el texto de la norma,
+**Las que dependen de criterio son estas siete.** Cinco no las comprueba nadie y
+de R-05 y R-11 una máquina solo vigila la forma. Están aquí, con el texto de la norma,
 porque no hay otro sitio donde puedan actuar:
 
 - **R-01 · Clasifica antes de leer y antes de escribir.** C0 público · C1

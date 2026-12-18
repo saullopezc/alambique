@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 #
 # adaptadores/claude.sh — Lo que SOLO vale en Claude Code: reglas de lectura
-# (R-04) y alta de los cuatro hooks del marco: los tres guards (R-03, R-06,
-# R-07, R-11) y el arranque de skills.
+# (R-04) y alta de los hooks del marco: los cuatro guards (R-03, R-05, R-06,
+# R-07, R-11), el arranque de skills y el sensor semántico de inyección.
 #
 # Es el único adaptador que hay. No es una carencia disimulada: en los demás
 # harness el instalador DECLARA el hueco en vez de escribir aquí un fichero
@@ -17,7 +17,10 @@
 #   claude.sh quitar   <conf> ver|aplicar <sello>         quita SOLO lo suyo
 # Cada hook se describe como `evento;matcher;ruta` (separador `;` porque un
 # matcher puede llevar `|`, p. ej. `Write|Edit`). <conf> llega como ruta
-# absoluta.
+# absoluta. Una ruta `prompt:<fichero>` registra un hook de tipo `prompt` (lo
+# evalúa un modelo) con el texto del fichero; su clave, en la anotación y en la
+# baja, es `prompt:` más el resumen SHA-256 del texto. Si el texto cambia, el
+# alta añade el nuevo y deja el anterior: se da de baja y de alta otra vez.
 # Salidas: 0 hecho · 1 error · 2 falta una dependencia del adaptador (aquí,
 #          python3: sin él no se puede fusionar sin pisar) · 3 la configuración
 #          existe y no se entiende (aquí, no es JSON válido, o una de sus
@@ -151,7 +154,7 @@ reglas_derivadas() {
 
 # Guards y hooks que este marco copia a <conf>/hooks/: sin anotación, la baja
 # reconoce un registro suyo por la ruta exacta de uno de estos.
-FIRMAS="guard-remoto guard-autoria-docs guard-legacy-grep arranque-skills"
+FIRMAS="guard-remoto guard-autoria-docs guard-legacy-grep guard-inyeccion arranque-skills"
 
 if [ "$ACCION" = "instalar" ]; then
     shift 2
@@ -173,7 +176,7 @@ fi
 # directorio desde el que se instala se cargaría en lugar del de Python.
 REGLAS="$(reglas)" HOOKS="$HOOKS" FIRMAS="$FIRMAS" \
 python3 -I - "$ACCION" "$CONF" "$SETTINGS" "$ANOTACION" "$MODO" "$SELLO" <<'PY'
-import json, os, re, shlex, shutil, sys, tempfile
+import hashlib, json, os, re, shlex, shutil, sys, tempfile
 
 accion, conf, ruta, ruta_anot, modo, sello = sys.argv[1:7]
 reglas = [l.strip() for l in os.environ.get("REGLAS", "").splitlines() if l.strip()]
@@ -253,6 +256,30 @@ def orden(guard):
     return guard if re.fullmatch(r"[\w@%+=:,./-]+", guard) else shlex.quote(guard)
 
 
+def hook_de(guard):
+    """El hook que se registra para una especificación, y su clave."""
+    if guard.startswith("prompt:"):
+        with open(guard[len("prompt:"):], encoding="utf-8") as f:
+            texto = f.read()
+        # Sin `continueOnBlock` un «no» del modelo terminaría el turno: el
+        # sensor semántico avisa al agente, no decide (no es determinista).
+        return ({"type": "prompt", "prompt": texto, "timeout": 30, "continueOnBlock": True},
+                clave_de({"type": "prompt", "prompt": texto}))
+    cmd = orden(guard)
+    return {"type": "command", "command": cmd}, cmd
+
+
+def clave_de(h):
+    """Con qué se reconoce un hook: su orden, o el resumen de su texto."""
+    if not isinstance(h, dict):
+        return None
+    if isinstance(h.get("command"), str):
+        return h["command"]
+    if h.get("type") == "prompt" and isinstance(h.get("prompt"), str):
+        return "prompt:" + hashlib.sha256(h["prompt"].encode("utf-8")).hexdigest()
+    return None
+
+
 def anotacion():
     """Lo que el alta dejó anotado; None si no hay anotación que se entienda."""
     texto = leer(ruta_anot)
@@ -322,7 +349,7 @@ def instalar():
             continue
         evento, matcher, guard = spec.split(";", 2)
         comprobar((hooks or {}).get(evento), list, f"hooks.{evento}")
-        specs.append((evento, matcher, orden(guard)))
+        specs.append((evento, matcher, *hook_de(guard)))
 
     ya = (perms or {}).get("deny") or []
     faltan = [r for r in reglas if r not in ya]
@@ -331,10 +358,10 @@ def instalar():
         deny.extend(faltan)
         nuevas_deny = faltan
 
-    for evento, matcher, cmd in specs:
+    for evento, matcher, nuevo, cmd in specs:
         entradas = (cfg.get("hooks") or {}).get(evento) or []
-        # «Ya está» es el campo `command` exacto, en cualquier matcher del evento.
-        if any(isinstance(h, dict) and h.get("command") == cmd
+        # «Ya está» es la clave exacta, en cualquier matcher del evento.
+        if any(clave_de(h) == cmd
                for e in entradas if isinstance(e, dict)
                for h in (e.get("hooks") if isinstance(e.get("hooks"), list) else [])):
             # Un hook del marco registrado y ninguna anotación: en el puesto hay
@@ -351,7 +378,7 @@ def instalar():
         if destino is None:
             destino = {"matcher": matcher, "hooks": []}
             entradas.append(destino)
-        destino["hooks"].append({"type": "command", "command": cmd})
+        destino["hooks"].append(nuevo)
         nuevos_hooks.append({"evento": evento, "matcher": matcher, "command": cmd})
 
     if not nuevas_deny and not nuevos_hooks:
@@ -437,13 +464,13 @@ def quitar():
                     continue
                 # Hook a hook, no la entrada entera: uno ajeno que comparta
                 # matcher con uno del marco sobrevive.
-                propios = [h for h in hs if isinstance(h, dict) and isinstance(h.get("command"), str)
-                           and ((evento, h["command"]) in a_hooks or guard_del_marco(h["command"]))]
+                propios = [h for h in hs if clave_de(h)
+                           and ((evento, clave_de(h)) in a_hooks or guard_del_marco(clave_de(h)))]
                 if not propios:
                     quedan.append(e)
                     continue
                 tocado = True
-                q_hooks += [f"{evento}/{e.get('matcher')}: {h['command']}" for h in propios]
+                q_hooks += [f"{evento}/{e.get('matcher')}: {clave_de(h)}" for h in propios]
                 ajenos = [h for h in hs if not any(h is p for p in propios)]
                 if ajenos:
                     e["hooks"] = ajenos

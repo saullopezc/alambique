@@ -21,7 +21,7 @@ que queda cuando se conserva solo lo que aplica a cualquier interacción y se fu
 que se solapa.
 
 La última columna de la tabla es **quién comprueba cada regla**. El recuento honesto es
-ninguna mecanizada entera, 6 a medias y 6 que dependen de que una persona se acuerde. Un marco
+ninguna mecanizada entera, 7 a medias y 5 que dependen de que una persona se acuerde. Un marco
 que declara 100% de cobertura cuenta los requisitos que un control **cita**, no los que
 **comprueba**; en cuanto alguien se lo cree, deja de proteger para pasar a tranquilizar.
 
@@ -50,8 +50,9 @@ de aprobar por inercia; si calla, no ha dicho que esté limpio. Cada script decl
 cabecera lo que no ve, y sus patrones —formas de credencial, verbos destructivos, nombres
 de modelo— son las más corrientes: un punto de partida que puede no ser completo y que
 cada puesto ajusta a su caso. El resumen está en «Límites declarados» del
-[README](../README.md#límites-declarados). Las seis reglas que ninguna máquina comprueba, y el fondo de
-R-11 (el hook vigila la firma, no que alguien responda), van al contexto global del
+[README](../README.md#límites-declarados). Las cinco reglas que ninguna máquina comprueba, y el fondo de
+R-05 (el guard ve la forma de una orden, no su intención) y de R-11 (el hook vigila la
+firma, no que alguien responda), van al contexto global del
 harness porque no hay otro sitio desde el que puedan actuar.
 
 ## Instalación
@@ -71,9 +72,10 @@ si no, lo marca `NO ACTIVO`) y en el
 fichero de contexto global del harness; el directorio `<conf>/_local/`, donde van los
 datos del puesto, y en él `negocio.conf` con la identidad de quien firma, que el
 instalador pregunta en una terminal si no existe ya; con adaptador, reglas de lectura y
-cuatro hooks en la configuración del harness —tres guards y el arranque de skills—, con
+cinco hooks en la configuración del harness —cuatro guards y el arranque de skills— y el
+sensor semántico de inyección, con
 copia `.previo.<sello>` antes del primer cambio de cada fichero de la persona que ya existía,
-esos cuatro con su `lib/hook.sh` —y el de autoría, con `lib/atribucion.sh`— en `<conf>/hooks/` —lo que el marco copió se sustituye por
+esos cinco con su `lib/hook.sh` —y el de autoría, con `lib/atribucion.sh`— en `<conf>/hooks/` —lo que el marco copió se sustituye por
 la versión del repositorio, sin copia previa—, y `<conf>/.alambique-alta` con la anotación del
 adaptador, donde el alta apunta qué añadió y qué ficheros creó; con proyecto, su `.gitignore`, el esqueleto de la capa local, un `pre-commit` y un
 `commit-msg` que llaman a este repositorio por su ruta. **El clon se queda donde se instaló**: si se mueve, se
