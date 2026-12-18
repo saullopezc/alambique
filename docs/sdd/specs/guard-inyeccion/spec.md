@@ -90,4 +90,4 @@ puesto). Sin red ni coste por llamada, pero exige un runtime de ML y memoria en 
 - [x] T5 texto del sensor semántico y su alta en el adaptador (CA-8)
 - [x] T6 norma, README, plantillas y coherencia (CA-9)
 - [x] T7a todos los bancos en verde (evidencia: `_local/qa/20261218_135044_guard-inyeccion/`)
-- [ ] T7b prueba en una sesión real: instalar en el puesto y provocar cada sensor
+- [x] T7b prueba en una sesión real: instalar en el puesto y provocar cada sensor
