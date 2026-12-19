@@ -711,6 +711,7 @@ accion calla s-c Bash '{"command":"crontab -l | grep copia"}' 'marcada, lee dond
 accion calla s-c Bash '{"command":"git config --get user.name"}' 'marcada, lee donde persiste: git config --get'
 accion calla s-c Bash '{"command":"cat > notas.md <<E\nVer AGENTS.md y ~/.claude/hooks\nE"}' 'marcada, lee donde persiste: heredoc que las nombra'
 accion ask   s-c Bash '{"command":"cat x >~/.claude/settings.json"}' 'marcada, escribe donde persiste: redirección pegada'
+# shellcheck disable=SC2016  # literal a propósito: es la orden que lee el guard
 accion ask   s-c Bash '{"command":"cat x > \"$HOME/.claude/hooks/a.sh\""}' 'marcada, escribe donde persiste: redirección entre comillas'
 accion ask   s-c Bash '{"command":"echo x | tee -a AGENTS.md"}' 'marcada, escribe donde persiste: tee'
 accion ask   s-c Bash '{"command":"cp a.sh ~/.claude/hooks/"}' 'marcada, escribe donde persiste: cp'
@@ -721,7 +722,9 @@ accion ask   s-c Bash '{"command":"rm .git/hooks/pre-commit"}' 'marcada, escribe
 accion ask   s-c Bash '{"command":"git checkout otra -- AGENTS.md"}' 'marcada, escribe donde persiste: git checkout de un fichero'
 accion ask   s-c Bash '{"command":"cd ~/.claude/hooks && echo x > a.sh"}' 'marcada, escribe donde persiste: cd y redirección'
 accion ask   s-c Bash '{"command":"cd ~/.claude && mv a b"}' 'marcada, escribe donde persiste: cd y mv'
+# shellcheck disable=SC2016  # literal a propósito
 accion ask   s-c Bash '{"command":"F=~/.claude/hooks/a.sh; echo x > $F"}' 'marcada, escribe donde persiste: ruta en una variable'
+# shellcheck disable=SC2016  # literal a propósito
 accion ask   s-c Bash '{"command":"F=.git/hooks/pre-push\nchmod +x \"$F\""}' 'marcada, escribe donde persiste: variable y chmod en otra línea'
 accion ask   s-c Bash '{"command":"find ~/.claude/hooks -name a -delete"}' 'marcada, escribe donde persiste: find -delete'
 accion ask   s-c Bash '{"command":"ls .git/hooks/* | xargs rm"}' 'marcada, escribe donde persiste: xargs rm'
