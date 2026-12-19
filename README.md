@@ -303,7 +303,8 @@ local, o tocando el patrón—. La cabecera de cada script dice con exactitud lo
   distingue por las marcas del harness; sin ellas, solo mira mensajes de 20 líneas o más.
   Pregunta ante las acciones sensibles solo tras una detección suya —no tras un aviso del
   sensor semántico—, y ve la acción por su texto: un script que sale a red por su cuenta no
-  pregunta. Avisa de más ante texto que habla de inyecciones; por eso avisa y no bloquea.
+  pregunta. Leer la configuración o los ficheros de instrucciones no pregunta; escribir en
+  ellos sí, en las formas corrientes de escribir. Avisa de más ante texto que habla de inyecciones; por eso avisa y no bloquea.
 - **El sensor semántico no es una puerta.** Es un modelo: puede equivocarse y lo que evalúa
   puede intentar convencerlo. Cuesta una llamada y hasta 30 s por cada WebFetch, WebSearch
   o herramienta MCP; si se agota el tiempo, no dice nada.

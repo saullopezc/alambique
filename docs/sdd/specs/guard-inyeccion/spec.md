@@ -48,6 +48,7 @@ Tres sensores, todos en el mecanismo `guard-inyeccion.sh` salvo el semántico:
 | CA-4 | Lo pegado (`<pasted_content>`) se escanea; lo tecleado fuera del bloque, no | `pruebas/guards.sh` |
 | CA-5 | Sin detección previa en la sesión, ninguna acción pregunta | `pruebas/guards.sh` |
 | CA-6 | Con detección previa, cada acción sensible pregunta (`ask`) y una inocua calla | `pruebas/guards.sh` |
+| CA-6b | En Bash, nombrar una ruta donde algo persiste no pregunta si la orden solo lee; pregunta si escribe, o si es código en línea que la nombra (añadido 2026-12-18: 7 de las 10 primeras preguntas en uso real eran lecturas) | `pruebas/guards.sh` |
 | CA-7 | Sin `lib/hook.sh`, o sin poder escribir la marca de sesión, lo dice en vez de callar | `pruebas/guards.sh` |
 | CA-8 | El instalador lo registra en sus tres eventos y el sensor semántico como hook `prompt`; la baja los retira y deja lo de la persona | `pruebas/instaladores.sh` |
 | CA-9 | La norma pasa R-05 a «Máquina, parcial» y el recuento, la prosa y las cifras cuadran | `pruebas/coherencia.sh` |

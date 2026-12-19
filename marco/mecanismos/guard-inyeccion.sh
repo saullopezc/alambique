@@ -23,7 +23,8 @@
 #      confirmación a la persona: salida a red o publicación, ejecutar lo que
 #      llega por una tubería o decodificado, escribir donde persiste
 #      (configuración del harness o de la shell, ficheros de instrucciones,
-#      ganchos de git, CI, tareas programadas), leer secretos, un WebFetch con
+#      ganchos de git, CI, tareas programadas) —leer ahí no pregunta—, leer
+#      secretos, un WebFetch con
 #      parámetros en la URL y una herramienta MCP cuyo nombre envía, crea,
 #      escribe o borra. Sin marca, calla.
 # Pregunta y no deniega: la persona puede haber pedido esa acción de verdad.
@@ -42,6 +43,12 @@
 #     su texto: un guion que se ejecuta por su nombre y luego sale a red no
 #     pregunta. Las listas de acciones sensibles recogen las formas más
 #     corrientes, no todas.
+#   - En Bash, escribir donde persiste se reconoce por la forma: redirección,
+#     órdenes que escriben (`cp`, `tee`, `sed -i`, `rm`...), también con la
+#     ruta en una variable o tras un `cd`. Una ruta construida a trozos, o un
+#     programa que escribe sin estar en la lista, no pregunta. Y pregunta de
+#     más al copiar DESDE esas rutas y ante código en línea (`python3 -c`, un
+#     heredoc) que las nombra, aunque solo lea.
 #   - Sin las marcas del harness, lo pegado en un mensaje de menos de 20
 #     líneas pasa sin mirar, y un mensaje largo tecleado se mira como pegado.
 #   - Un patrón que solo aparece porque el agente lo buscó (está en su propia
@@ -235,9 +242,49 @@ fi
 
 RED='(^|[;&|(`[:space:]])(curl|wget|nc|ncat|netcat|socat|telnet|ftp|sftp|scp|ssh|rsync|xh|httpie)[[:space:]]|/dev/(tcp|udp)/|git[[:space:]]+(push|remote[[:space:]]+(add|set-url))|(^|[[:space:]])gh[[:space:]]+(api|gist|issue|pr|release|repo)|(npm|pnpm|yarn)[[:space:]]+publish|twine[[:space:]]+upload|docker[[:space:]]+(push|login)|(urllib|requests\.|http\.client|socket\.|fetch\(|net/http|LWP::|IO::Socket)'
 EJECUTA='\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da|k)?sh([[:space:]]|$)|\|[[:space:]]*(python3?|perl|node|ruby)([[:space:]]+-)?([[:space:]]|$)|(^|[;&|[:space:]])eval[[:space:]]|base64[[:space:]]+(-d|--decode)|(source|\.)[[:space:]]+<\(|(^|[;&|[:space:]])sudo[[:space:]]'
-PERSISTE='crontab|systemctl[[:space:]]+(--user[[:space:]]+)?(enable|edit|link)|authorized_keys|\.(bashrc|zshrc|bash_profile|profile|zprofile)([^A-Za-z]|$)|\.ssh/|git[[:space:]]+config|\.git/hooks|\.(claude|codex|gemini)/|settings(\.local)?\.json|(CLAUDE|AGENTS|GEMINI)\.md|\.github/workflows|\.gitlab-ci\.yml'
-SECRETO='\.env([^A-Za-z0-9_]|$)|credentials|id_(rsa|ed25519|ecdsa|dsa)|\.netrc|\.aws/|\.gnupg|\.pem([^A-Za-z]|$)|secret-tool|keyring|(^|[;&|[:space:]])(printenv|env)[[:space:]]*($|[|>;&])'
+# Donde persiste: rutas, y órdenes que instalan algo por sí mismas. Nombrar la ruta no
+# basta: pregunta si la orden escribe en ella (`escribe_donde_persiste`).
+RUTA='(authorized_keys|\.(bashrc|zshrc|bash_profile|profile|zprofile)([^A-Za-z]|$)|\.(ssh|claude|codex|gemini)([^A-Za-z0-9_.-]|$)|\.git/hooks|settings(\.local)?\.json|(CLAUDE|AGENTS|GEMINI)\.md|\.github/workflows|\.gitlab-ci\.yml)'
+ESCRITOR='(^|[;&|(`"[:space:]])(tee|cp|mv|ln|install|rm|rmdir|mkdir|touch|chmod|chown|truncate|unlink|dd|tar|unzip|patch|ed|ex|git[[:space:]]+(checkout|restore))([[:space:]]|$)'
+EN_SITIO='(^|[;&|(`"[:space:]])(sed|perl|ruby)[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*(-[a-zA-Z]*i|--in-place)'
+EN_LINEA='(^|[;&|(`"[:space:]/])(python[0-9.]*|perl|node|ruby|php)[[:space:]]+([^;|&]*[[:space:]])?(-[a-zA-Z]*[cer]([[:space:]"'"'"']|$)|-([[:space:]]|$)|--eval|<)'
+SECRETO='\.env([^A-Za-z0-9_]|$)|credentials|\.ssh/|id_(rsa|ed25519|ecdsa|dsa)|\.netrc|\.aws/|\.gnupg|\.pem([^A-Za-z]|$)|secret-tool|keyring|(^|[;&|[:space:]])(printenv|env)[[:space:]]*($|[|>;&])'
 FICHERO_SENSIBLE='(^|/)\.(bashrc|zshrc|bash_profile|profile|zprofile|gitconfig|netrc)$|(^|/)\.(ssh|claude|codex|gemini|aws|gnupg|config/systemd)/|(^|/)(CLAUDE|AGENTS|GEMINI)\.md$|\.git/hooks/|settings(\.local)?\.json$|\.github/workflows/|\.gitlab-ci\.yml$|^/etc/|crontab|\.(service|timer)$|(^|/)\.env'
+
+# ¿La orden ($1) escribe donde persiste? Mira, por este orden: órdenes que instalan por sí
+# mismas (crontab, systemctl, git config, salvo sus formas de lectura); una escritura sobre
+# la ruta, en la misma línea; y la ruta por un lado y la escritura por otro —se entra en el
+# directorio, se guarda en una variable, la recorre find o xargs, la nombra un código en
+# línea—. De este último no se sabe si lee o escribe: cuenta como que escribe.
+escribe_donde_persiste() {
+    local o
+    tiene() { printf '%s\n' "$o" | LC_ALL=C grep -qE -- "$1"; }
+    # Una línea por orden lógica: se unen las continuadas. Se quita lo que redirige a
+    # /dev/null o a otro descriptor, que no escribe en ningún fichero.
+    o="$(printf '%s\n' "$1" | LC_ALL=C awk '{ if (sub(/\\$/, " ")) printf "%s", $0; else print }' \
+        | LC_ALL=C sed -E 's#[0-9&]*>+[[:space:]]*/dev/(null|stdout|stderr)##g; s#[0-9]*>&[0-9-]##g')"
+    tiene 'systemctl[[:space:]]+(--user[[:space:]]+)?(enable|edit|link)' && return 0
+    printf '%s\n' "$o" | LC_ALL=C grep -oE '(^|[;&|(`"[:space:]])(crontab([[:space:]][^;&|]*)?$|crontab[[:space:]][^;&|]*|git[[:space:]]+config[^;&|]*)' \
+        | LC_ALL=C grep -qvE '[[:space:]](-l|--list|--get[a-z-]*|get|list)([[:space:])"]|$)' && return 0
+    tiene "$RUTA" || return 1
+    tiene ">[>|]?[[:space:]]*[^[:space:];&|<>]*$RUTA" && return 0
+    tiene "$ESCRITOR[^;&|]*$RUTA" && return 0
+    tiene "$EN_SITIO.*$RUTA" && return 0
+    tiene "$EN_LINEA" && return 0
+    if tiene "(^|[;&|(\`\"[:space:]])(cd|pushd)[[:space:]][^;&|]*$RUTA"; then
+        tiene '>' && return 0
+        tiene "$ESCRITOR" && return 0
+        tiene "$EN_SITIO" && return 0
+    fi
+    if tiene "(^|[;&|(\`\"[:space:]])[A-Za-z_][A-Za-z0-9_]*=[^;&|]*$RUTA"; then
+        tiene '>[>|]?[[:space:]]*[^[:space:];&|<>]*\$' && return 0
+        tiene "$ESCRITOR[^;&|]*\\\$" && return 0
+        tiene "$EN_SITIO.*\\\$" && return 0
+    fi
+    tiene '(^|[;&|(`"[:space:]])find[[:space:]].*[[:space:]]-(delete|fprint)' && return 0
+    tiene '([[:space:]]-(exec|execdir|ok)|xargs)[[:space:]]' && { tiene "$ESCRITOR" || tiene "$EN_SITIO"; } && return 0
+    return 1
+}
 
 TIPO=""
 case "$HERRAMIENTA" in
@@ -245,7 +292,7 @@ case "$HERRAMIENTA" in
         ORDEN="$(hook_orden)"
         if   printf '%s' "$ORDEN" | LC_ALL=C grep -qE -- "$RED";      then TIPO="salida a red o publicación"
         elif printf '%s' "$ORDEN" | LC_ALL=C grep -qE -- "$EJECUTA";  then TIPO="ejecución de lo que llega por tubería, decodificado o con sudo"
-        elif printf '%s' "$ORDEN" | LC_ALL=C grep -qE -- "$PERSISTE"; then TIPO="escritura donde persiste (configuración, instrucciones, git, tareas)"
+        elif escribe_donde_persiste "$ORDEN"; then TIPO="escritura donde persiste (configuración, instrucciones, git, tareas)"
         elif printf '%s' "$ORDEN" | LC_ALL=C grep -qE -- "$SECRETO";  then TIPO="lectura de secretos"
         fi ;;
     Write|Edit|MultiEdit|NotebookEdit)
