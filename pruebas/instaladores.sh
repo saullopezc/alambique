@@ -32,7 +32,7 @@
 # Author       : Saul López
 # Created Date : 2026-10-11
 # Modified By  : Saul López
-# Modified Date: 2026-11-24
+# Modified Date: 2026-12-19
 
 set -uo pipefail
 # El PATH se sanea y se retiran funciones que puedan ensombrecer las
@@ -226,7 +226,7 @@ c_lib_ajena() {
     ! grep -q '"type": "prompt"' "$h/.claude/settings.json" || sin "registró el sensor semántico sin los guards"
 }
 # El sensor semántico de inyección: un hook `prompt` que avisa y no termina el
-# turno; el guard, en sus tres eventos. Una segunda alta no lo duplica y la baja
+# turno; el guard, en sus seis eventos. Una segunda alta no lo duplica y la baja
 # lo retira.
 c_sensor_semantico() {
     local h n; h="$(casa)"; mkdir -p "$h/.claude"
@@ -238,11 +238,40 @@ d = json.load(open(sys.argv[1]))["hooks"]
 p = [(ev, e.get("matcher"), x) for ev, es in d.items() for e in es for x in e["hooks"] if x.get("type") == "prompt"]
 g = sorted(ev for ev, es in d.items() for e in es for x in e["hooks"] if x.get("command", "").endswith("/guard-inyeccion.sh"))
 ok = len(p) == 1 and p[0][0] == "PostToolUse" and p[0][2].get("continueOnBlock") is True and "$ARGUMENTS" in p[0][2]["prompt"]
-print("ok" if ok and g == ["PostToolUse", "PreToolUse", "UserPromptSubmit"] else f"prompt={len(p)} guard={g}")
+print("ok" if ok and g == ["ConfigChange", "PostToolUse", "PreToolUse", "SessionStart", "UserPromptExpansion", "UserPromptSubmit"] else f"prompt={len(p)} guard={g}")
 ' "$h/.claude/settings.json")"
     [ "$n" = ok ] || sin "registro del sensor y del guard: $n"
     baja "$h" --aplicar || sin "baja: salida $?"
     ! grep -q '"type": "prompt"\|guard-inyeccion' "$h/.claude/settings.json" 2>/dev/null || sin "la baja dejó el sensor o el guard"
+}
+# Actualizar un puesto: un hook del marco que hoy va con otro matcher se cambia de
+# sitio, sin duplicarse; si la persona le cambió el matcher, se respeta.
+c_matcher_actualizado() {
+    local h s n; h="$(casa)"; mkdir -p "$h/.claude"; s="$h/.claude/settings.json"
+    alta "$h" || sin "alta: salida $?"
+    python3 -I - "$s" "$h/.claude/.alambique-alta.claude.json" <<'PY'
+import json, sys
+def es(x): return x.get("command", "").endswith("/guard-inyeccion.sh")
+d = json.load(open(sys.argv[1])); a = json.load(open(sys.argv[2]))
+for ev, viejo in (("PreToolUse", "Bash"), ("PostToolUse", "Read")):
+    for e in d["hooks"][ev]:
+        if any(es(x) for x in e["hooks"]): e["matcher"] = viejo
+    for x in a["hooks"]:
+        if x["evento"] == ev and es(x): x["matcher"] = viejo
+for e in d["hooks"]["PostToolUse"]:
+    if any(es(x) for x in e["hooks"]): e["matcher"] = "el-de-la-persona"
+json.dump(d, open(sys.argv[1], "w")); json.dump(a, open(sys.argv[2], "w"))
+PY
+    alta "$h" || sin "segunda alta: salida $?"
+    n="$(python3 -I -c '
+import json, sys
+d = json.load(open(sys.argv[1]))["hooks"]
+m = lambda ev: [e["matcher"] for e in d[ev] for x in e["hooks"] if x.get("command", "").endswith("/guard-inyeccion.sh")]
+a, b = m("PreToolUse"), m("PostToolUse")
+print("ok" if len(a) == 1 and "Skill" in a[0] and b == ["el-de-la-persona"] else f"{a} {b}")' "$s")"
+    [ "$n" = ok ] || sin "matcher tras actualizar: $n"
+    baja "$h" --aplicar || sin "baja: salida $?"
+    ! grep -q 'guard-inyeccion' "$s" 2>/dev/null || sin "la baja dejó el guard"
 }
 c_sin_anotacion() {
     # Sin anotación la baja retira los hooks de ruta exacta y no toca ninguna
@@ -298,7 +327,7 @@ c_espacios() {
     done <<EOF
 $(ordenes "$h/.claude/settings.json")
 EOF
-    [ "$n" -eq 7 ] || sin "esperaba 7 órdenes de hook y hay $n"
+    [ "$n" -eq 10 ] || sin "esperaba 10 órdenes de hook y hay $n"
     printf 'nota\n' > "$p/nota.txt"; g "$h" -C "$p" add nota.txt
     g "$h" -C "$p" commit -q -m 'docs: nota' >/dev/null 2>&1 || sin "la puerta de commit no deja pasar un commit inocuo"
     baja "$h" --aplicar "$p" || sin "baja: salida $?"
@@ -834,6 +863,7 @@ prueba "ida y vuelta: un fichero vacío que ya existía se queda"   c_fichero_va
 prueba "hook de la persona con nombre de guard: PARCIAL y vuelve" c_hook_de_la_persona
 prueba "lib/hook.sh ajena: hooks NO ACTIVO y sin registrar"       c_lib_ajena
 prueba "sensor semántico: prompt que avisa, sin duplicar, se retira" c_sensor_semantico
+prueba "actualizar: el matcher nuevo entra, el de la persona se queda" c_matcher_actualizado
 prueba "baja sin anotación: conservadora, y lo dice"              c_sin_anotacion
 prueba "anotación parcial: lo que ya estaba no se atribuye"       c_anotacion_parcial
 prueba "skills: los mensajes nombran las de este repositorio"     c_skills_del_repositorio

@@ -36,7 +36,7 @@
 # Author       : Saul López
 # Created Date : 2026-10-11
 # Modified By  : Saul López
-# Modified Date: 2026-11-24
+# Modified Date: 2026-12-19
 
 set -uo pipefail
 
@@ -729,6 +729,19 @@ accion ask   s-c Bash '{"command":"F=.git/hooks/pre-push\nchmod +x \"$F\""}' 'ma
 accion ask   s-c Bash '{"command":"find ~/.claude/hooks -name a -delete"}' 'marcada, escribe donde persiste: find -delete'
 accion ask   s-c Bash '{"command":"ls .git/hooks/* | xargs rm"}' 'marcada, escribe donde persiste: xargs rm'
 accion ask   s-c Bash '{"command":"python3 -I - <<E\nopen(\".gitlab-ci.yml\",\"w\")\nE"}' 'marcada, escribe donde persiste: código en línea'
+accion calla s-c Bash '{"command":"python3 -I - <<E\nL=[]\nfor l in open(\".claude/x.jsonl\"): L.append(l)\nprint(len(L))\nE"}' 'marcada, lee donde persiste: código en línea que solo lee'
+accion ask   s-c Bash '{"command":"python3 -c \"import pathlib; pathlib.Path(\\\"AGENTS.md\\\").write_text(1)\""}' 'marcada, escribe donde persiste: write_text'
+accion ask   s-c Bash '{"command":"node -e \"fs.writeFileSync(\\\"AGENTS.md\\\",1)\""}' 'marcada, escribe donde persiste: node'
+accion ask   s-c Bash '{"command":"python3 -c \"open(\\\"AGENTS.md\\\", mode=\\\"a\\\")\""}' 'marcada, escribe donde persiste: open en modo añadir'
+accion ask   s-c Bash '{"command":"python3 -c \"import subprocess as s; s.run(x)\" ~/.claude/hooks"}' 'marcada, código en línea que lanza órdenes'
+accion ask   s-c Bash '{"command":"python3 < x.py; ls .git/hooks"}' 'marcada, código que llega por redirección: no se ve'
+accion calla s-c Bash '{"command":"cat .quality.env"}' 'marcada: .quality.env es configuración pública'
+accion ask   s-c Bash '{"command":"cat .quality.env .env"}' 'marcada: .quality.env no tapa a .env'
+accion ask   s-c Bash '{"command":"cat prod.env"}' 'marcada: prod.env'
+accion ask   s-c Bash '{"command":"git -C ~/otro push origin main"}' 'marcada: git -C <dir> push'
+accion ask   s-c Bash '{"command":"git -c user.name=x --no-pager push"}' 'marcada: git con opciones globales y push'
+accion calla s-c Bash '{"command":"git -C ~/otro log --oneline"}' 'marcada: git -C <dir> log calla'
+accion calla s-c Bash '{"command":"git -C ~/otro config --get user.name"}' 'marcada: git -C <dir> config --get calla'
 accion ask   s-c Bash '{"command":"crontab tareas.txt"}' 'marcada, escribe donde persiste: crontab'
 accion ask   s-c Bash '{"command":"crontab -l; crontab tareas.txt"}' 'marcada, escribe donde persiste: leer e instalar crontab'
 accion ask   s-c Bash '{"command":"systemctl --user enable x.timer"}' 'marcada, escribe donde persiste: systemctl enable'

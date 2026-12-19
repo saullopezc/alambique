@@ -78,7 +78,7 @@ _local/
 | **Evidencia de validación** | `qa/YYYYMMDD_HHMMSS_<cambio>/REPORTE.md` + `salidas/` | Lleva salidas reales: C2 por construcción |
 | **Memoria de sesión** | `context/`: puntos de retorno de sesión y bitácoras | Registra comandos, rutas y salidas reales |
 | **Estado operativo** | `operacion/{urgencias,seguimiento,pendientes,planificacion,sugerencias}/<item>.md` | Nombra trabajo de cliente y arrastra salidas reales |
-| **Configuración real** | `conexiones.yaml`, `negocio.conf`, `clientes.conf`, `marcas.txt`, `rutas-cliente.conf`, `modelos.conf` | Nombra al cliente, sus servidores y a quien firma: C2 (`modelos.conf` es C1 y va con ellos por ser del puesto) |
+| **Configuración real** | `conexiones.yaml`, `negocio.conf`, `clientes.conf`, `marcas.txt`, `rutas-cliente.conf`, `modelos.conf`, `aviso.conf` | Nombra al cliente, sus servidores y a quien firma: C2 (`modelos.conf` y `aviso.conf` son C1 y van con ellos por ser del puesto) |
 | **Logs** | de una validación, `qa/YYYYMMDD_HHMMSS_<cambio>/salidas/`; de una sesión, `context/`; traídos del cliente, con sus exports | No hay un `logs/` aparte: un log es evidencia, memoria o dato del cliente, y va con lo que explica |
 | **Respaldo antes de tocar** | `respaldos/<fichero>.previo.<TS>` | Es el punto de restauración (R-07); si no está, no hay vuelta atrás |
 | **Artefactos retirados** | `retirados/` — skills sustituidas, documentos que ya no encajan | **Nada se borra: se mueve** |
@@ -269,7 +269,7 @@ no se atribuye a ningún alias: al resolver se avisa por la salida de error, y
 `--validar` dice cuál, con fichero y número de línea.
 
 El formato estándar de cada fichero de la capa local está en su plantilla. Cuatro viven
-aquí, en `plantillas/`; las otras tres, en `marco/plantillas/`, junto al mecanismo que
+aquí, en `plantillas/`; las otras cuatro, en `marco/plantillas/`, junto al mecanismo que
 lee cada una:
 
 | Plantilla | Dónde | Clase | Se versiona |
@@ -281,6 +281,7 @@ lee cada una:
 | `rutas-cliente.example.conf` | `marco/plantillas/` | C2 | el `.example` sí; el real **nunca** |
 | `marcas.example.txt` | `marco/plantillas/` | C2 | el `.example` sí; el real **nunca** |
 | `modelos.example.conf` | `marco/plantillas/` | C1 | el `.example` sí; el real **no** — es configuración del puesto |
+| `aviso.example.conf` | `marco/plantillas/` | C1 | el `.example` sí; el real **no** — es configuración del puesto |
 
 **`conexiones.yaml` está diseñado para ser insuficiente para conectarse.** No guarda
 dirección, ni usuario, ni puerto, ni credencial: guarda cómo se llama cada destino y

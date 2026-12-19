@@ -67,7 +67,7 @@
 # Author       : Saul López
 # Created Date : 2026-09-12
 # Modified By  : Saul López
-# Modified Date: 2026-10-14
+# Modified Date: 2026-12-19
 
 set -uo pipefail
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -360,6 +360,19 @@ def instalar():
 
     for evento, matcher, nuevo, cmd in specs:
         entradas = (cfg.get("hooks") or {}).get(evento) or []
+        # Un hook que puso un alta anterior y que hoy va con otro matcher se
+        # cambia de sitio: si no, una actualización no vigilaría lo nuevo. Solo
+        # si sigue con el matcher anotado: uno cambiado por la persona se queda.
+        for a in [a for a in anot["hooks"] if a["evento"] == evento and a["command"] == cmd
+                  and a.get("matcher") != matcher]:
+            for e in [e for e in entradas if isinstance(e, dict) and e.get("matcher") == a.get("matcher")
+                      and isinstance(e.get("hooks"), list)]:
+                if any(clave_de(h) == cmd for h in e["hooks"]):
+                    e["hooks"] = [h for h in e["hooks"] if clave_de(h) != cmd]
+                    if not e["hooks"]:
+                        entradas.remove(e)
+                    if a in anot["hooks"]:
+                        anot["hooks"].remove(a)
         # «Ya está» es la clave exacta, en cualquier matcher del evento.
         if any(clave_de(h) == cmd
                for e in entradas if isinstance(e, dict)

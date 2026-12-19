@@ -1,7 +1,7 @@
 ---
 proyecto: alambique
 cambio: guard-inyeccion
-actualizado: 2026-12-18
+actualizado: 2026-12-19
 estado: en curso
 clasificacion: C0
 responsable: Saul López
@@ -18,7 +18,7 @@ dirigidas al agente. Hoy solo lo frena el criterio del modelo.
 
 ## Alcance
 
-Tres sensores, todos en el mecanismo `guard-inyeccion.sh` salvo el semántico:
+Cinco sensores y una alarma, todos en el mecanismo `guard-inyeccion.sh` salvo el semántico:
 
 1. **Determinista sobre el contenido.** Tras Read, Grep, Bash, WebFetch, WebSearch, Agent y
    herramientas MCP, busca por patrón formas de instrucción dirigidas al agente (anular
@@ -30,12 +30,21 @@ Tres sensores, todos en el mecanismo `guard-inyeccion.sh` salvo el semántico:
    secretos, envío por MCP— pide confirmación a la persona.
 3. **Semántico.** Un hook de tipo `prompt` (un modelo evalúa) sobre el contenido externo
    —WebFetch, WebSearch, MCP— avisa al agente si lo devuelto intenta darle órdenes.
+4. **Skills** (ampliación 2026-12-19). Las del puesto, las de los plugins instalados y las del
+   proyecto: al abrir la sesión, al cambiar con ella abierta y al cargarlas.
+5. **Código nuevo** (ampliación 2026-12-19). Los ficheros del repositorio al abrir la sesión y
+   lo que trae una orden: un `clone`, un `pull`, un instalador, una descarga.
+
+La **alarma** lleva lo detectado fuera del harness por el programa que declare el puesto.
 
 ## Fuera de alcance
 
 - Bloquear o reescribir el contenido devuelto (`updatedToolOutput`): oculta información y
   depende de la forma de salida de cada herramienta.
 - Que el sensor semántico decida: no es determinista, así que solo avisa; nunca deniega.
+- Enviar la alarma desde el marco: no conoce ningún canal ni guarda su token; ejecuta el
+  programa del puesto.
+- Analizar si el código es malicioso: busca instrucciones al agente, no código dañino.
 - Escanear lo que la persona teclea: lo que escribe ella **es** la instrucción.
 
 ## Criterios de aceptación
@@ -50,13 +59,20 @@ Tres sensores, todos en el mecanismo `guard-inyeccion.sh` salvo el semántico:
 | CA-6 | Con detección previa, cada acción sensible pregunta (`ask`) y una inocua calla | `pruebas/guards.sh` |
 | CA-6b | En Bash, nombrar una ruta donde algo persiste no pregunta si la orden solo lee; pregunta si escribe, o si es código en línea que la nombra (añadido 2026-12-18: 7 de las 10 primeras preguntas en uso real eran lecturas) | `pruebas/guards.sh` |
 | CA-7 | Sin `lib/hook.sh`, o sin poder escribir la marca de sesión, lo dice en vez de callar | `pruebas/guards.sh` |
-| CA-8 | El instalador lo registra en sus tres eventos y el sensor semántico como hook `prompt`; la baja los retira y deja lo de la persona | `pruebas/instaladores.sh` |
+| CA-8 | El instalador lo registra en sus eventos y el sensor semántico como hook `prompt`; la baja los retira y deja lo de la persona | `pruebas/instaladores.sh` |
 | CA-9 | La norma pasa R-05 a «Máquina, parcial» y el recuento, la prosa y las cifras cuadran | `pruebas/coherencia.sh` |
+| CA-10 | Un código en línea que solo lee y `.quality.env` no preguntan; `git -C <dir> push` sí | `pruebas/guards.sh` |
+| CA-11 | La primera revisión de skills es línea base y lo dice; una skill nueva, o una frase nueva en una vieja, avisa al abrir y al cambiar, y cargarla pregunta hasta que la persona la acepta | `pruebas/inyeccion_vigilancia.sh` |
+| CA-12 | Un fichero nuevo del proyecto o recién traído con forma de instrucción avisa una vez; lo que habla al agente por oficio no cuenta por hacerlo | `pruebas/inyeccion_vigilancia.sh` |
+| CA-13 | Con `aviso.conf` vigente sale una alarma por sesión y sensor, sin rutas, direcciones ni nombres, y queda anotada; si falla, se dice y se reintenta | `pruebas/inyeccion_vigilancia.sh` |
+| CA-14 | Sin `aviso.conf` no hay alarma ni queja; caducado, sin fecha o sin programa, lo dice | `pruebas/inyeccion_vigilancia.sh` |
+| CA-15 | Actualizar un puesto cambia el matcher de los hooks del marco y respeta el que cambió la persona | `pruebas/instaladores.sh` |
 
 ## No funcionales
 
 - Bash + awk + grep, sin `jq` ni `python3` (como los demás guards).
-- Una salida de 1 MB se escanea en menos de 2 s.
+- Una salida de 1 MB se escanea en menos de 2 s; las skills de un puesto, al abrir, en menos de 3 s.
+- Revisar un repositorio ajeno no ejecuta nada que él configure (`core.fsmonitor`).
 - No falla en cerrado; tampoco en silencio (contrato de `lib/hook.sh`).
 
 ## Clarificaciones
@@ -67,6 +83,10 @@ Tres sensores, todos en el mecanismo `guard-inyeccion.sh` salvo el semántico:
 - **¿Cuánto dura la marca?** Toda la sesión: lo leído sigue en el contexto del modelo.
 - **¿Dónde vive la marca?** `<capa local del puesto>/estado/inyeccion/<sesión>`: el origen
   puede nombrar a un cliente, así que es C2.
+
+- **¿Por qué revisar todo al abrir y no solo lo cambiado?** Fecha y tamaño los fija quien
+  escribe el fichero, y revisarlo todo cuesta menos de un segundo.
+- **¿Por qué la alarma caduca?** Sale sin nadie delante: R-09 pide alcance, caducidad y registro.
 
 ## Plan
 
@@ -92,3 +112,6 @@ puesto). Sin red ni coste por llamada, pero exige un runtime de ML y memoria en 
 - [x] T6 norma, README, plantillas y coherencia (CA-9)
 - [x] T7a todos los bancos en verde (evidencia: `_local/qa/20261218_135044_guard-inyeccion/`)
 - [x] T7b prueba en una sesión real: instalar en el puesto y provocar cada sensor
+- [x] T8 órdenes que preguntaban de más o de menos (CA-10)
+- [x] T9 skills, código nuevo y alarma, con su banco (CA-11..CA-14)
+- [x] T10 alta de los eventos nuevos, actualización de matcher y plantilla `aviso.example.conf` (CA-15)

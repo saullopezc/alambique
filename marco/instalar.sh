@@ -71,7 +71,7 @@
 # Author        : Saul López
 # Created Date  : 2026-08-31
 # Modified By   : Saul López
-# Modified Date : 2026-11-24
+# Modified Date : 2026-12-19
 
 set -uo pipefail
 # El PATH se sanea y se retiran funciones que puedan ensombrecer las
@@ -363,9 +363,12 @@ hooks_marco() {
 PreToolUse;Bash;$CONF/hooks/guard-remoto.sh
 PreToolUse;Bash;$CONF/hooks/guard-legacy-grep.sh
 PostToolUse;Write|Edit;$CONF/hooks/guard-autoria-docs.sh
-PostToolUse;Read|Grep|Bash|WebFetch|WebSearch|Agent|Task|mcp__.*;$CONF/hooks/guard-inyeccion.sh
-PreToolUse;Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|mcp__.*;$CONF/hooks/guard-inyeccion.sh
+PostToolUse;Read|Grep|Bash|WebFetch|WebSearch|Agent|Task|Skill|mcp__.*;$CONF/hooks/guard-inyeccion.sh
+PreToolUse;Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|Skill|mcp__.*;$CONF/hooks/guard-inyeccion.sh
 UserPromptSubmit;;$CONF/hooks/guard-inyeccion.sh
+UserPromptExpansion;;$CONF/hooks/guard-inyeccion.sh
+SessionStart;startup|resume|clear;$CONF/hooks/guard-inyeccion.sh
+ConfigChange;skills;$CONF/hooks/guard-inyeccion.sh
 PostToolUse;WebFetch|WebSearch|mcp__.*;prompt:$AQUI/mecanismos/sensor-inyeccion.prompt.txt
 SessionStart;startup|resume;$CONF/hooks/arranque-skills.sh
 H
@@ -564,7 +567,7 @@ else
 fi
 case "$ST_GUARD" in activo|PARCIAL*)
     faltan=""
-    for f in negocio.conf rutas-cliente.conf modelos.conf marcas.txt clientes.conf conexiones.yaml; do
+    for f in negocio.conf rutas-cliente.conf modelos.conf marcas.txt clientes.conf conexiones.yaml aviso.conf; do
         [ -r "$LOCAL_PUESTO/$f" ] || faltan="$faltan $f"
     done
     if [ -n "$faltan" ]; then

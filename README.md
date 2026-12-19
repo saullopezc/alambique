@@ -192,14 +192,15 @@ más cercano al fichero que se escribe, igual que la cascada de alias.
 | `marco/skills/operacion-puesto/plantillas/negocio.conf.example` (o lo escribe el instalador) | `negocio.conf` | `guard-autoria-docs` | el guard avisa, en **cada** documento que no declare `responsable` en su cabecera, de que no pudo comprobar la firma |
 | `marco/plantillas/rutas-cliente.example.conf` | `rutas-cliente.conf` | `guard-remoto` | solo vigila las acciones destructivas genéricas, no las raíces de servidor |
 | `marco/plantillas/modelos.example.conf` | `modelos.conf` | `guard-autoria-docs` y la puerta del mensaje | usan la lista de nombres de IA de `lib/atribucion.sh` |
+| `marco/plantillas/aviso.example.conf` | `aviso.conf` | `guard-inyeccion` | avisa solo dentro de la sesión: ninguna alarma sale por otro medio (Telegram, correo...) |
 | `marco/plantillas/marcas.example.txt` | `marcas.txt` | barrido y puerta de commit | la puerta no conoce los nombres del puesto: solo IP, credenciales, capa local y la `description` de una `SKILL.md` |
 | `marco/skills/operacion-puesto/plantillas/clientes.conf.example` | `clientes.conf` | barrido y puerta (regex) | igual que `marcas.txt` |
 | `marco/skills/operacion-puesto/plantillas/conexiones.yaml.example` | `conexiones.yaml` | `resolve_alias.sh`, `guard-legacy-grep` | no hay alias que resolver: el guard de `ssh` no tiene destinos marcados y deja pasar; solo avisa si falta el propio resolutor o si este falla |
 
 El instalador crea `<conf>/_local/` y, si los hooks quedaron activos, termina diciendo
-cuáles de estos seis faltan.
+cuáles de estos siete faltan.
 
-Hay un séptimo que no va en `<conf>/_local/` sino en la capa local de cada nivel de la
+Hay un octavo que no va en `<conf>/_local/` sino en la capa local de cada nivel de la
 cartera —proyecto, cliente u operación—:
 `marco/skills/operacion-puesto/plantillas/proyecto.yaml.example` se copia a
 `<nivel>/_local/proyecto.yaml` y declara de quién es ese directorio —el cliente, por
@@ -305,6 +306,15 @@ local, o tocando el patrón—. La cabecera de cada script dice con exactitud lo
   sensor semántico—, y ve la acción por su texto: un script que sale a red por su cuenta no
   pregunta. Leer la configuración o los ficheros de instrucciones no pregunta; escribir en
   ellos sí, en las formas corrientes de escribir. Avisa de más ante texto que habla de inyecciones; por eso avisa y no bloquea.
+- **De las skills y del código nuevo mira los ficheros, con los mismos patrones.** En una
+  skill, o en un fichero de instrucciones, no cuentan hablarle al agente ni darle un papel:
+  es su oficio. Las skills que ya estaban la primera vez quedan como línea base, sin alarma:
+  eso no dice que estén limpias. No mira ficheros de más de 1 MB, binarios, lo que git ignora al abrir
+  la sesión, ni un directorio que no sea un repositorio; y de una orden que trae código, solo
+  los destinos que nombra y el directorio de trabajo.
+- **La alarma es un aviso, no un control.** Sale una por sesión y sensor, solo si la capa
+  local declara un programa que la envíe y no ha caducado; no cubre el sensor semántico, y
+  su texto dice qué pasó, no dónde.
 - **El sensor semántico no es una puerta.** Es un modelo: puede equivocarse y lo que evalúa
   puede intentar convencerlo. Cuesta una llamada y hasta 30 s por cada WebFetch, WebSearch
   o herramienta MCP; si se agota el tiempo, no dice nada.
