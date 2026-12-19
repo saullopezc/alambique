@@ -268,7 +268,7 @@ escribe_donde_persiste() {
         | LC_ALL=C grep -qvE '[[:space:]](-l|--list|--get[a-z-]*|get|list)([[:space:])"]|$)' && return 0
     tiene "$RUTA" || return 1
     tiene ">[>|]?[[:space:]]*[^[:space:];&|<>]*$RUTA" && return 0
-    tiene "$ESCRITOR[^;&|]*$RUTA" && return 0
+    tiene "${ESCRITOR}[^;&|]*$RUTA" && return 0
     tiene "$EN_SITIO.*$RUTA" && return 0
     tiene "$EN_LINEA" && return 0
     if tiene "(^|[;&|(\`\"[:space:]])(cd|pushd)[[:space:]][^;&|]*$RUTA"; then
@@ -278,7 +278,7 @@ escribe_donde_persiste() {
     fi
     if tiene "(^|[;&|(\`\"[:space:]])[A-Za-z_][A-Za-z0-9_]*=[^;&|]*$RUTA"; then
         tiene '>[>|]?[[:space:]]*[^[:space:];&|<>]*\$' && return 0
-        tiene "$ESCRITOR[^;&|]*\\\$" && return 0
+        tiene "${ESCRITOR}[^;&|]*\\\$" && return 0
         tiene "$EN_SITIO.*\\\$" && return 0
     fi
     tiene '(^|[;&|(`"[:space:]])find[[:space:]].*[[:space:]]-(delete|fprint)' && return 0
