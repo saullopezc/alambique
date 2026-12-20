@@ -308,8 +308,9 @@ local, o tocando el patrón—. La cabecera de cada script dice con exactitud lo
   ellos sí, en las formas corrientes de escribir. Avisa de más ante texto que habla de inyecciones; por eso avisa y no bloquea.
 - **De las skills y del código nuevo mira los ficheros, con los mismos patrones.** En una
   skill, o en un fichero de instrucciones, no cuentan hablarle al agente ni darle un papel:
-  es su oficio. Las skills que ya estaban la primera vez quedan como línea base, sin alarma:
-  eso no dice que estén limpias. No mira ficheros de más de 1 MB, binarios, lo que git ignora al abrir
+  es su oficio. Una skill se revisa la primera vez que se carga y cada vez que cambia su
+  huella, que cubre todos sus ficheros menos `.git`, `node_modules` y `__pycache__`: el
+  cambio se nota entero, pero «sin hallazgos» solo dice que ningún patrón casó. No mira ficheros de más de 1 MB, binarios, lo que git ignora al abrir
   la sesión, ni un directorio que no sea un repositorio; y de una orden que trae código, solo
   los destinos que nombra y el directorio de trabajo.
 - **La alarma es un aviso, no un control.** Sale una por sesión y sensor, solo si la capa

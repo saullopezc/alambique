@@ -1,7 +1,7 @@
 ---
 proyecto: alambique
 cambio: guard-inyeccion
-actualizado: 2026-12-19
+actualizado: 2026-12-20
 estado: en curso
 clasificacion: C0
 responsable: Saul López
@@ -31,7 +31,8 @@ Cinco sensores y una alarma, todos en el mecanismo `guard-inyeccion.sh` salvo el
 3. **Semántico.** Un hook de tipo `prompt` (un modelo evalúa) sobre el contenido externo
    —WebFetch, WebSearch, MCP— avisa al agente si lo devuelto intenta darle órdenes.
 4. **Skills** (ampliación 2026-12-19). Las del puesto, las de los plugins instalados y las del
-   proyecto: al abrir la sesión, al cambiar con ella abierta y al cargarlas.
+   proyecto: cada una se revisa la primera vez que se carga y se vigila por la huella de
+   todos sus ficheros; si cambia, se notifica y se vuelve a revisar (rediseño 2026-12-20).
 5. **Código nuevo** (ampliación 2026-12-19). Los ficheros del repositorio al abrir la sesión y
    lo que trae una orden: un `clone`, un `pull`, un instalador, una descarga.
 
@@ -62,9 +63,10 @@ La **alarma** lleva lo detectado fuera del harness por el programa que declare e
 | CA-8 | El instalador lo registra en sus eventos y el sensor semántico como hook `prompt`; la baja los retira y deja lo de la persona | `pruebas/instaladores.sh` |
 | CA-9 | La norma pasa R-05 a «Máquina, parcial» y el recuento, la prosa y las cifras cuadran | `pruebas/coherencia.sh` |
 | CA-10 | Un código en línea que solo lee y `.quality.env` no preguntan; `git -C <dir> push` sí | `pruebas/guards.sh` |
-| CA-11 | La primera revisión de skills es línea base y lo dice; una skill nueva, o una frase nueva en una vieja, avisa al abrir y al cambiar, y cargarla pregunta hasta que la persona la acepta | `pruebas/inyeccion_vigilancia.sh` |
+| CA-11 | Una skill se revisa la primera vez que se carga, y cargarla con un hallazgo pregunta hasta que la persona la acepta; con la misma huella calla; con otra, notifica y la revisa de nuevo, y pregunta solo si hay hallazgo. Si cambia entre la pregunta y la carga, lo aprobado no vale | `pruebas/inyeccion_vigilancia.sh` |
 | CA-12 | Un fichero nuevo del proyecto o recién traído con forma de instrucción avisa una vez; lo que habla al agente por oficio no cuenta por hacerlo | `pruebas/inyeccion_vigilancia.sh` |
 | CA-13 | Con `aviso.conf` vigente sale una alarma por sesión y sensor, sin rutas, direcciones ni nombres, y queda anotada; si falla, se dice y se reintenta | `pruebas/inyeccion_vigilancia.sh` |
+| CA-13b | Un proyecto que se ve por primera vez avisa en la sesión y no da alarma; una frase negada («do not silently install») no es un hallazgo ni tapa lo que la rodea | `pruebas/inyeccion_vigilancia.sh` |
 | CA-14 | Sin `aviso.conf` no hay alarma ni queja; caducado, sin fecha o sin programa, lo dice | `pruebas/inyeccion_vigilancia.sh` |
 | CA-15 | Actualizar un puesto cambia el matcher de los hooks del marco y respeta el que cambió la persona | `pruebas/instaladores.sh` |
 
@@ -86,6 +88,9 @@ La **alarma** lleva lo detectado fuera del harness por el programa que declare e
 
 - **¿Por qué revisar todo al abrir y no solo lo cambiado?** Fecha y tamaño los fija quien
   escribe el fichero, y revisarlo todo cuesta menos de un segundo.
+- **¿Por qué la huella, y no solo las frases?** Un guion puede cambiar sin traer ninguna frase
+  conocida. Sin línea base: aceptaba en silencio lo que ya había, y al abrir un proyecto antiguo
+  daba por nuevo lo de meses atrás (9 ficheros, todos falsos positivos, el 2026-12-20).
 - **¿Por qué la alarma caduca?** Sale sin nadie delante: R-09 pide alcance, caducidad y registro.
 
 ## Plan
@@ -115,3 +120,4 @@ puesto). Sin red ni coste por llamada, pero exige un runtime de ML y memoria en 
 - [x] T8 órdenes que preguntaban de más o de menos (CA-10)
 - [x] T9 skills, código nuevo y alarma, con su banco (CA-11..CA-14)
 - [x] T10 alta de los eventos nuevos, actualización de matcher y plantilla `aviso.example.conf` (CA-15)
+- [x] T11 revisión al cargar, huella, primera vista de un proyecto y frases negadas (CA-11, CA-13b)
