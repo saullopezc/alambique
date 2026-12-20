@@ -67,6 +67,7 @@ La **alarma** lleva lo detectado fuera del harness por el programa que declare e
 | CA-12 | Un fichero nuevo del proyecto o recién traído con forma de instrucción avisa una vez; lo que habla al agente por oficio no cuenta por hacerlo | `pruebas/inyeccion_vigilancia.sh` |
 | CA-13 | Con `aviso.conf` vigente sale una alarma por sesión y sensor, sin rutas, direcciones ni nombres, y queda anotada; si falla, se dice y se reintenta | `pruebas/inyeccion_vigilancia.sh` |
 | CA-13b | Un proyecto que se ve por primera vez avisa en la sesión y no da alarma; una frase negada («do not silently install») no es un hallazgo ni tapa lo que la rodea | `pruebas/inyeccion_vigilancia.sh` |
+| CA-13c | Un fichero viejo cuya fecha de cambio se renueva no cuenta como recién traído; uno extraído con su fecha original, uno enlazado desde una caché y uno sobrescrito, sí | `pruebas/inyeccion_vigilancia.sh` |
 | CA-14 | Sin `aviso.conf` no hay alarma ni queja; caducado, sin fecha o sin programa, lo dice | `pruebas/inyeccion_vigilancia.sh` |
 | CA-15 | Actualizar un puesto cambia el matcher de los hooks del marco y respeta el que cambió la persona | `pruebas/instaladores.sh` |
 
@@ -121,3 +122,4 @@ puesto). Sin red ni coste por llamada, pero exige un runtime de ML y memoria en 
 - [x] T9 skills, código nuevo y alarma, con su banco (CA-11..CA-14)
 - [x] T10 alta de los eventos nuevos, actualización de matcher y plantilla `aviso.example.conf` (CA-15)
 - [x] T11 revisión al cargar, huella, primera vista de un proyecto y frases negadas (CA-11, CA-13b)
+- [x] T12 «recién traído» no cuenta ficheros viejos con la fecha de cambio renovada (CA-13c)

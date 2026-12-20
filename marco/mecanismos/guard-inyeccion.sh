@@ -465,6 +465,27 @@ proyecto_visto() { # <raíz>: falla la primera vez, y lo anota
     mkdir -p "$MARCAS" 2>/dev/null; printf '%s\n' "$1" 2>/dev/null >> "$PROYECTOS"
     return 1
 }
+# Lo llegado hace poco. La fecha de cambio sola cuenta de más: un `chmod`, o el harness al
+# reanudar la sesión, la renuevan en ficheros viejos. Se pide además que el fichero haya
+# nacido o se haya modificado hace poco, o que sea un enlace duro: así instalan pnpm y uv,
+# desde una caché que ya estaba. La de modificación sola no sirve: `tar` conserva la del
+# original. La de nacimiento la da `stat` (`find` no siempre); donde no se sabe, queda la
+# de cambio, que avisa de más.
+RECIENTE=900
+recientes() { # <directorio>: separados por NUL
+    local tn rc l w y h
+    tn=$(( $(date +%s) - RECIENTE ))
+    limite 10 find "$1" -name .git -prune -o -type f -size -1024k -newerct "@$tn" -print0 > "$LISTA.ctime" 2>/dev/null
+    rc=$?
+    if ! stat --printf '%W' / >/dev/null 2>&1; then cat "$LISTA.ctime"; rm -f "$LISTA.ctime"; return $rc; fi
+    while IFS= read -r -d '' l; do
+        w="${l%% *}"; l="${l#* }"; y="${l%% *}"; l="${l#* }"; h="${l%% *}"; l="${l#* }"
+        case "$w$y$h" in *[!0-9]*) ;; *) [ "$w" = 0 ] || [ "$w" -gt "$tn" ] || [ "$y" -gt "$tn" ] || [ "$h" -gt 1 ] || continue ;; esac
+        printf '%s\0' "$l"
+    done < <(xargs -0 -r stat --printf '%W %Y %h %n\0' < "$LISTA.ctime" 2>/dev/null)
+    rm -f "$LISTA.ctime"
+    return $rc
+}
 revisar_codigo() { # <raíz> <repo|recientes>: los ficheros del repositorio, o los de hace 15 min
     local f
     con_lista || return 1
@@ -472,7 +493,7 @@ revisar_codigo() { # <raíz> <repo|recientes>: los ficheros del repositorio, o l
         while IFS= read -r -d '' f; do printf '%s/%s\0' "$1" "$f"; done \
             < <(limite 10 git -c core.fsmonitor=false -C "$1" ls-files -coz --exclude-standard 2>/dev/null) > "$LISTA"
     else
-        limite 10 find "$1" -name .git -prune -o -type f -size -1024k -cmin -15 -print0 > "$LISTA" 2>/dev/null
+        recientes "$1" > "$LISTA"
         [ $? -eq 124 ] && PARCIAL=1
     fi
     grep -zE  -e "$OFICIO" < "$LISTA" > "$LISTA.oficio"
@@ -490,7 +511,7 @@ RECIBE_OTRO='(^|[;&|([:space:]])((npm|pnpm|yarn|bun)[[:space:]]+(i|install|add|c
 
 # Revisa lo que una orden de Bash acaba de traer: los directorios que nombra, el que crea un
 # `clone` y el de trabajo. De un repositorio, sus ficheros; de una descarga o un paquete, lo
-# cambiado en los últimos 15 minutos, también lo que git ignora (`node_modules`, `.venv`).
+# llegado en los últimos 15 minutos, también lo que git ignora (`node_modules`, `.venv`).
 # N_ALARMA cuenta lo que merece salir de la sesión: no lo de un repositorio que se ve por
 # primera vez, salvo que lo traiga un `clone`.
 N_ALARMA=0
